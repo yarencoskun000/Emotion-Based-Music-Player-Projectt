@@ -1,0 +1,18 @@
+# Python virtual environment & caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# Large raw datasets & nested repos (download from Kaggle / GitHub)
+archive/
+archive.zip
+FERPlus/
+data/fer2013/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
