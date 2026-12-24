@@ -142,8 +142,58 @@ def generate_fig2_ablation_chart(reports_dir: Path) -> None:
     print(f"Saved: {out_path}")
 
 
+def generate_fig3_model_comparison(reports_dir: Path) -> None:
+    """3 Modelin Genel Doğruluk, Macro-F1 ve Sınıf Bazlı F1 Karşılaştırma Grafiği."""
+    metrics = ["Overall\nAccuracy", "Macro\nF1-Score", "Happy\nF1", "Angry\nF1", "Relaxed\nF1", "Sad\nF1"]
+    cnn_scores = [63.62, 60.91, 82.46, 56.62, 59.17, 45.42]
+    mobilenet_scores = [63.70, 61.95, 80.10, 56.40, 59.39, 51.91]
+    vit_scores = [76.27, 74.46, 90.00, 70.61, 70.54, 66.69]
+
+    x = np.arange(len(metrics))
+    w = 0.26
+
+    fig, ax = plt.subplots(figsize=(10.2, 5.2), dpi=240)
+    b1 = ax.bar(x - w, cnn_scores, w, label="Custom Scratch CNN (48x48)", color="#95a5a6")
+    b2 = ax.bar(x, mobilenet_scores, w, label="MobileNetV2 Transfer Learning (96x96)", color="#3498db")
+    b3 = ax.bar(x + w, vit_scores, w, label="ViT-Base Vision Transformer (224x224)", color="#2ecc71", edgecolor="#1e8449")
+
+    for bars, is_bold in [(b1, False), (b2, False), (b3, True)]:
+        for bar in bars:
+            h = bar.get_height()
+            ax.text(
+                bar.get_x() + bar.get_width() / 2,
+                h + 0.9,
+                f"{h:.1f}%",
+                ha="center",
+                va="bottom",
+                fontsize=8.0 if not is_bold else 8.5,
+                fontweight="bold" if is_bold else "normal",
+                color="#196f3d" if is_bold else "#2c3e50",
+            )
+
+    ax.set_ylabel("Score (%)", fontsize=11, fontweight="bold")
+    ax.set_title(
+        "Model Evolution on 4-Quadrant FER-2013 Test Set (N = 5,212, Bilateral + CLAHE)",
+        fontsize=12.5,
+        fontweight="bold",
+        pad=12,
+    )
+    ax.set_xticks(x)
+    ax.set_xticklabels(metrics, fontsize=10)
+    ax.set_ylim(0, 100)
+    ax.grid(axis="y", alpha=0.25)
+    ax.legend(loc="upper right", frameon=True)
+    plt.tight_layout()
+
+    out_path = reports_dir / "fig3_model_comparison.png"
+    plt.savefig(out_path, dpi=240)
+    plt.close(fig)
+    print(f"Saved: {out_path}")
+
+
 if __name__ == "__main__":
     reports_dir = PROJECT_ROOT / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
     generate_fig1_dip_comparison(reports_dir)
     generate_fig2_ablation_chart(reports_dir)
+    generate_fig3_model_comparison(reports_dir)

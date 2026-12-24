@@ -5,7 +5,7 @@
 ---
 
 ## Abstract
-Music plays a central role in daily mood regulation, yet manually selecting tracks that match a listener's current emotional state is often tedious. Simultaneously, extracting reliable facial expression cues in real-world conditions remains challenging due to shifting illumination, side shadows, sensor noise, and background interference. In this project, we design and implement an end-to-end **Emotion-Based Music Player** that combines classical **Digital Image Processing (DIP)** techniques—including Haar Cascade face localization, eye-based affine alignment with bilinear interpolation, edge-preserving bilateral denoising, adaptive gamma correction, and Contrast Limited Adaptive Histogram Equalization (CLAHE)—with a **TensorFlow/Keras MobileNetV2 Transfer Learning** classifier mapped onto **Russell's 4-Quadrant Valence–Arousal Model** (*Happy, Angry, Sad, Relaxed*). Evaluated on 5,212 test images from FER-2013, the system achieves **63.70% accuracy (64.10% weighted F1)** across the 4 quadrants. More importantly, our EEM463 ablation experiments demonstrate that the DIP preprocessing pipeline recovers **+4.22 percentage points** under dark-room illumination ($\gamma = 2.4$), **+3.03 points** under uneven side shadows, and **+20.24 points** (+61% relative gain) under low-light Gaussian sensor noise ($\sigma = 18$). The complete pipeline is deployed in an interactive **Streamlit** web dashboard featuring live DIP histogram visualizations, a 2D Valence–Arousal coordinate map, and automated royalty-free audio playback.
+Music plays a central role in daily mood regulation, yet manually selecting tracks that match a listener's emotional state is often tedious. Simultaneously, extracting reliable facial expression cues in real-world conditions remains challenging due to shifting illumination, side shadows, sensor noise, and background interference. In this project, we design and implement an end-to-end **Emotion-Based Music Player** that combines classical **Digital Image Processing (DIP)** techniques—including Haar Cascade face localization, eye-based affine alignment with bilinear interpolation, edge-preserving bilateral denoising, adaptive gamma correction, and Contrast Limited Adaptive Histogram Equalization (CLAHE)—with progressive deep learning classifiers (**Custom Scratch CNN**, **MobileNetV2 Transfer Learning**, and a fine-tuned **Vision Transformer `ViT-Base`**) mapped onto **Russell's 4-Quadrant Valence–Arousal Model** (*Happy, Angry, Sad, Relaxed*). Evaluated on 5,212 unseen test images from FER-2013, accuracy progresses from **63.62%** (Scratch CNN) and **63.70%** (MobileNetV2) to **76.27% overall accuracy (74.46% macro F1, 90.00% Happy F1)** with our fine-tuned **ViT-Base**—approaching the human-agreement ceiling on raw FER-2013. Moreover, our EEM463 ablation study proves that Bilateral Filtering + CLAHE consistently improves robustness across all three challenging conditions, rescuing up to **+20.24 percentage points** (+61% relative gain) on MobileNetV2 and **+3.72 points** on ViT-Base under low-light Gaussian sensor noise. The system is deployed in an interactive **Streamlit** web dashboard featuring live DIP histogram visualizations, a 2D Valence–Arousal coordinate plot, **Mood Matching vs. Mood Regulation**, an official **Spotify Embedded Player**, and an offline royalty-free MP3 backup mode.
 
 ---
 
@@ -14,7 +14,7 @@ Extracting emotional cues from everyday webcam images faces two core image-proce
 1. **Background Interference & Head Tilt:** Uncropped scenes contain cluttered backgrounds and tilted faces that degrade classification accuracy.
 2. **Shifting Illumination & Sensor Noise:** Under the image formation model $f(x,y) = i(x,y) \cdot r(x,y)$, uneven lighting $i(x,y)$ and low-light sensor noise obscure subtle facial expression boundaries $r(x,y)$ around eyebrows, eyes, and mouth corners.
 
-Our motivation is to bridge classical low-level image enhancement (Gonzalez & Woods, Chapters 2, 3, and 5) with modern lightweight deep learning in a practical, user-facing media player.
+Our motivation is to bridge classical low-level image enhancement (Gonzalez & Woods, Chapters 2, 3, and 5) with modern deep vision models in a practical, real-time Spotify-connected media player.
 
 ---
 
@@ -26,54 +26,61 @@ Our motivation is to bridge classical low-level image enhancement (Gonzalez & Wo
 
 ### 2.2. Stage 2 — Low-Level Image Enhancement Pipeline (`src/preprocessing.py`)
 * **Grayscale Conversion:** Eliminates chromatic shifts and focuses purely on luminance structure.
-* **Edge-Preserving Denoising (Bilateral Filter):** Unlike isotropic Gaussian blur, bilateral filtering suppresses flat-region sensor noise while preserving sharp expression edges (eyebrows, lips).
-* **Illumination Normalization (Adaptive Gamma + CLAHE):** Rather than Global Histogram Equalization (which amplifies background noise and over-saturates flat skin regions), **CLAHE** (`clipLimit=2.0`, `tileGridSize=(4,4)`) equalizes local contrast across tiles while clipping histogram peaks. Visual comparisons are shown in `reports/fig1_dip_pipeline_comparison.png`.
+* **Edge-Preserving Denoising (Bilateral Filter):** Suppresses flat-region sensor noise while preserving sharp expression edges (eyebrows, lips).
+* **Illumination Normalization (Adaptive Gamma + CLAHE):** Rather than Global Histogram Equalization (which amplifies background noise and over-saturates flat skin regions), **CLAHE** (`clipLimit=2.0`, `tileGridSize=(4,4)`) equalizes local contrast across tiles while clipping histogram peaks (`reports/fig1_dip_pipeline_comparison.png`).
 
-### 2.3. Stage 3 — 4-Quadrant Classification & Dominant Emotion (`src/model_tf.py`)
+### 2.3. Stage 3 — 4-Quadrant Classification & 3-Model Evolution (`src/model_tf.py`, `src/model_vit.py`)
 * **Russell's 4-Quadrant Mapping:** To eliminate severe class overlap (e.g., *Disgust* and *Fear* in FER-2013) and align directly with music psychology, we map facial expressions onto Russell's 2D Valence–Arousal plane:
   * **Q1 — Happy** *(Positive Valence, High Arousal)* $\leftarrow$ `happy`
   * **Q2 — Angry** *(Negative Valence, High Arousal)* $\leftarrow$ `angry`
   * **Q3 — Sad** *(Negative Valence, Low Arousal)* $\leftarrow$ `sad`
   * **Q4 — Relaxed** *(Positive Valence, Low Arousal)* $\leftarrow$ `neutral`
-* **Two-Model Comparison:**
-  1. **Baseline Custom CNN (from scratch, 156K params, `48×48×1`, 25 epochs)**
-  2. **Transfer Learning MobileNetV2 (`alpha=0.5`, ImageNet weights, `96×96×3`, 2-stage training: 4 epochs frozen head + 12 epochs fine-tuning top 45 layers with label smoothing `0.05`)**
+* **Three Progressive Architectures Evaluated on Identical Split (21,005 Train / 5,212 Test):**
+  1. **Model 1 — Custom Scratch CNN** (`48×48×1`, 156K params, TensorFlow/Keras, 25 epochs)
+  2. **Model 2 — MobileNetV2 Transfer Learning** (`96×96×3`, `alpha=0.5`, ImageNet weights, TensorFlow/Keras, 2-stage frozen + fine-tuning)
+  3. **Model 3 — Vision Transformer (`ViT-Base`)** (`224×224×3`, `google/vit-base-patch16-224-in21k`, PyTorch CUDA FP16 on NVIDIA RTX 2060, AdamW + Cosine LR + Label Smoothing `0.08`, 6 epochs)
 * **Dominant Emotion Selection:** The softmax vector $P \in \mathbb{R}^4$ yields both the **dominant emotion** ($\arg\max P$) and a continuous probability-weighted $(V, A)$ coordinate.
 
-### 2.4. Stage 4 — Interactive Web Dashboard & Audio Playback (`src/music_player.py`, `app.py`)
-* Built in **Streamlit**, supporting three input modes: **Random Dataset Sampling**, **Live Webcam Capture**, and **Photo Upload**.
-* Displays real-time DIP intermediate frames, comparative intensity histograms (Input vs. Global HE vs. CLAHE), the 4-Quadrant Valence–Arousal plot, and automated playback of Creative Commons / royalty-free Pixabay MP3 tracks.
+### 2.4. Stage 4 — Spotify Player, Mood Regulation & Web Dashboard (`src/music_player.py`, `app.py`)
+* **Dual Playback Architecture:**
+  * **Online Mode — Official Spotify Embedded Player:** Uses verified Spotify Track IDs mapped with `(Valence, Energy)` coordinates and Euclidean distance matching $d = \sqrt{(V_u - V_s)^2 + (E_u - E_s)^2}$, embedded directly in Streamlit without hitting Spotify's deprecated `audio-features`/`recommendations` API restrictions.
+  * **Offline Backup Mode — Royalty-Free Pixabay MP3s:** Guarantees 100% reliable audio playback even without internet access.
+* **Recommendation Strategies:** Users can switch live between **Mood Matching** (plays tracks matching detected emotion) and **Mood Regulation** (gently transitions negative *Angry/Sad* states toward calming *Relaxed* acoustics).
 
 ---
 
 ## 3. Experimental Results & EEM463 Ablation Study
 
-### 3.1. Model Comparison on FER-2013 4-Quadrant Test Set ($N = 5,212$)
+### 3.1. Three-Model Progression on FER-2013 4-Quadrant Test Set ($N = 5,212$)
 
-| Metric | Scratch Custom CNN (`48×48`) | **MobileNetV2 Transfer Learning (`96×96`)** |
-| :--- | :---: | :---: |
-| **Overall Accuracy** | 63.62% | **63.70%** |
-| **Weighted F1-Score** | 63.34% | **64.10%** |
-| **Macro F1-Score** | 60.91% | **61.95%** |
-| **Happy Precision** | 84.76% | **85.68%** |
-| **Sad Recall** | 36.97% | **47.47% (+10.50 pts)** |
+| Metric | Scratch CNN (`48×48`) | MobileNetV2 (`96×96`) | **ViT-Base (`224×224`)** | Improvement (CNN $\rightarrow$ ViT) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Overall Accuracy** | 63.62% | 63.70% | **76.27%** | **+12.65 pts** |
+| **Weighted F1-Score** | 63.34% | 64.10% | **76.26%** | **+12.92 pts** |
+| **Macro F1-Score** | 60.91% | 61.95% | **74.46%** | **+13.55 pts** |
+| **Happy F1-Score** | 82.46% | 80.10% | **90.00%** | **+7.54 pts** |
+| **Angry F1-Score** | 56.62% | 56.40% | **70.61%** | **+13.99 pts** |
+| **Relaxed F1-Score** | 59.17% | 59.39% | **70.54%** | **+11.37 pts** |
+| **Sad F1-Score (Recall)** | 45.42% (36.97%) | 51.91% (47.47%) | **66.69% (66.48%)** | **+21.27 pts (+29.51% Recall)** |
 
-*(See `models/confusion_matrix_4q.png` and `models/training_history_4q.png`.)*
+*(See `reports/fig3_model_comparison.png`, `models/confusion_matrix_vit_4q.png`, and `models/training_history_vit_4q.png`.)*
 
-### 3.2. Ablation Study Under Challenging Imaging Conditions
+> **Scientific Note on Dataset Ceiling:** As documented by Barsoum et al. (Microsoft Research, FER+), original FER-2013 exhibits substantial crowd-sourced label noise (~65±5% human agreement across 7 classes). Achieving **76.27%** accuracy (and **90.00%** F1 on *Happy*) across 4 quadrants without label cleaning approaches the intrinsic human-agreement ceiling of FER-2013.
 
-To quantify the real-world value of our DIP preprocessing pipeline, we evaluated the trained MobileNetV2 model on three synthetic degradation scenarios **with** vs. **without** Bilateral Filtering + CLAHE (`reports/fig2_ablation_bar_chart.png`):
+### 3.2. EEM463 Ablation Study Under Challenging Imaging Conditions
 
-| Degradation Scenario | Without DIP (Raw Input) | **With Bilateral + CLAHE** | **Accuracy Gain** |
-| :--- | :---: | :---: | :---: |
-| **Dark Room ($\gamma = 2.4$)** | 54.49% | **58.71%** | **+4.22 pts** |
-| **Side Shadow Gradient $i(x,y)$** | 55.35% | **58.38%** | **+3.03 pts** |
-| **Gaussian Sensor Noise ($\sigma = 18$)** | 33.17% | **53.42%** | **+20.24 pts (+61% rel.)** |
+Evaluating both our lightweight **MobileNetV2** and heavy **ViT-Base** models across three synthetic degradation scenarios proves that **Bilateral Filtering + CLAHE** delivers consistent gains across architectures (`reports/fig2_ablation_bar_chart.png`):
+
+| Degradation Scenario | MobileNetV2 (Raw $\rightarrow$ DIP) | MobileNetV2 Gain | ViT-Base (Raw $\rightarrow$ DIP) | ViT-Base Gain |
+| :--- | :---: | :---: | :---: | :---: |
+| **Dark Room ($\gamma = 2.4$)** | 54.49% $\rightarrow$ **58.71%** | **+4.22 pts** | 71.16% $\rightarrow$ **72.37%** | **+1.21 pts** |
+| **Side Shadow Gradient $i(x,y)$** | 55.35% $\rightarrow$ **58.38%** | **+3.03 pts** | 72.62% $\rightarrow$ **73.31%** | **+0.69 pts** |
+| **Gaussian Sensor Noise ($\sigma = 18$)** | 33.17% $\rightarrow$ **53.42%** | **+20.24 pts** | 59.79% $\rightarrow$ **63.51%** | **+3.72 pts** |
 
 ---
 
 ## 4. Conclusion & Future Work
-This project confirms that integrating low-level image enhancement (Bilateral denoising + CLAHE) directly improves facial emotion recognition robustness under poor lighting and sensor noise—most notably yielding a **+20.24 percentage point** gain under noisy conditions. Future work includes training with multi-annotator **Microsoft FERPlus** clean labels to push 4-quadrant accuracy above 80%, expanding to additional Russell Circumplex emotions (*Surprise / Excited*), and adding an optional **Mood Regulation** mode alongside Spotify embed integration.
+This project demonstrates a complete, interactive **Emotion-Based Music Player** linking EEM463 digital image processing with modern deep learning and Spotify playback. Our experiments prove two key takeaways: (1) upgrading from a compact scratch CNN to a fine-tuned **Vision Transformer (`ViT-Base`)** boosts 4-quadrant accuracy by **+12.65 percentage points** to **76.27%** (**90.0% F1 on Happy**), and (2) classical low-level image processing (**Bilateral denoising + CLAHE**) remains vital under degraded imaging conditions—recovering up to **+20.24 points** under sensor noise. Future work includes re-training on multi-annotator **FERPlus** crowd distributions and adding temporal smoothing for continuous video streams.
 
 ---
 
@@ -83,8 +90,8 @@ This project confirms that integrating low-level image enhancement (Bilateral de
 | :---: | :---: | :--- |
 | **1–2** | **Member 1** | Problem Statement, Motivation, Face Localization (Haar Cascade), Primary User Selection, Affine Eye Alignment & Bilinear Interpolation (`src/face_detector.py`). |
 | **3–4** | **Member 2** | EEM463 DIP Pipeline: $f(x,y)=i(x,y)r(x,y)$, Bilateral vs. Gaussian Filter, Adaptive Gamma, Global HE vs. CLAHE + **`fig1_dip_pipeline_comparison.png`**. |
-| **5–6** | **Member 3** | Dataset (FER-2013 4-Quadrants), Scratch CNN vs. MobileNetV2 Transfer Learning, **`confusion_matrix_4q.png`**, **`training_history_4q.png`**, and the **+20.24 pt Ablation Chart (`fig2_ablation_bar_chart.png`)**. |
-| **7–8** | **Member 4** | Russell Valence–Arousal Mapping, Dominant Emotion Selection, **Live Streamlit Demo** (Webcam + Lighting Simulator + Automated Music Playback) & Conclusion. |
+| **5–6** | **Member 3** | 3-Model Evolution (CNN `63.6%` $\rightarrow$ MobileNetV2 `63.7%` $\rightarrow$ **ViT-Base `76.3%`**, Happy `90%` F1): **`fig3_model_comparison.png`**, **`confusion_matrix_vit_4q.png`**, and **Ablation (`fig2_ablation_bar_chart.png`)**. |
+| **7–8** | **Member 4** | Russell Valence–Arousal Space, Mood Matching vs. Mood Regulation, **Live Streamlit Demo** (Webcam + Lighting Simulator + **Spotify Embedded Player** & Offline MP3) & Conclusion. |
 
 ---
 
@@ -96,3 +103,4 @@ This project confirms that integrating low-level image enhancement (Bilateral de
 5. Barsoum, E., et al. (2016). "Training Deep Networks for Facial Expression Recognition with Crowd-Sourced Label Distribution." *ACM ICMI* (`arXiv:1608.01041`).
 6. Russell, J. A. (1980). "A circumplex model of affect." *Journal of Personality and Social Psychology*, 39(6), 1161–1178.
 7. Sandler, M., et al. (2018). "MobileNetV2: Inverted Residuals and Linear Bottlenecks." *IEEE CVPR*.
+8. Dosovitskiy, A., et al. (2021). "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale." *ICLR* (`arXiv:2010.11929`).

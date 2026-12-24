@@ -1,57 +1,41 @@
-# Emotion-Based Music Player (EEM463 Görüntü İşleme Projesi)
+# Emotion-Based Music Player (EEM463 Image Processing Project)
 
-Yüz ifadelerinden görüntü işleme (**OpenCV: Yüz Lokalizasyonu, Affine Göz Hizalama, Bilateral Filtre, Adaptif Gamma ve CLAHE**) ve **TensorFlow / Keras CNN** kullanarak kullanıcının **Russell 4-Bölge (`Happy`, `Angry`, `Sad`, `Relaxed`)** modelindeki **baskın duygusunu** tespit eden ve buna uygun telifsiz müzik çalan web uygulaması.
+An end-to-end **Emotion-Based Music Player** combining **Digital Image Processing (OpenCV: Face Localization, Affine Eye Alignment, Bilateral Denoising, Adaptive Gamma & CLAHE)** with **4-Quadrant Facial Emotion Recognition** (**Vision Transformer `ViT-Base`** + **TensorFlow MobileNetV2**) mapped onto **Russell's Valence–Arousal Plane** (`Happy`, `Angry`, `Sad`, `Relaxed`), complete with an **Official Spotify Embedded Player**, **Mood Regulation**, and an offline royalty-free MP3 backup mode.
 
 ---
 
-## 1. Hızlı Kurulum ve Çalıştırma
+## Key Results (FER-2013 4-Quadrant Test Set, $N = 5,212$)
 
-Python 3.10–3.12 kurulu bir terminalde proje klasörüne girip paketleri yükleyin:
+| Model | Overall Accuracy | Macro F1 | Happy F1 | Sad Recall |
+| :--- | :---: | :---: | :---: | :---: |
+| Custom Scratch CNN (`48×48`) | 63.62% | 60.91% | 82.46% | 36.97% |
+| MobileNetV2 Transfer Learning (`96×96`) | 63.70% | 61.95% | 80.10% | 47.47% |
+| **ViT-Base Vision Transformer (`224×224`, RTX 2060)** | **76.27%** | **74.46%** | **90.00%** | **66.48%** |
+
+**EEM463 DIP Ablation Impact (Bilateral Filter + CLAHE vs. Raw Input):**
+* **Dark Room ($\gamma = 2.4$):** `+4.22 pts` on MobileNetV2 / `+1.21 pts` on ViT-Base
+* **Side Shadow Gradient $i(x,y)$:** `+3.03 pts` on MobileNetV2 / `+0.69 pts` on ViT-Base
+* **Low-Light Gaussian Sensor Noise ($\sigma = 18$):** **`+20.24 pts`** on MobileNetV2 / `+3.72 pts` on ViT-Base
+
+---
+
+## Quick Start
 
 ```bash
-cd "emotion-music-player"
+git clone https://github.com/yarencoskun000/Emotion-Based-Music-Player-Projectt.git
+cd Emotion-Based-Music-Player-Projectt
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Komutu çalıştırdığınızda tarayıcınızda otomatik olarak web paneli açılır. Henüz model eğitmeden veya MP3 indirmeden bile arayüzü **Demo Modunda** hemen test edebilirsiniz (ilk çalıştırmada `data/music/` klasörlerine otomatik örnek WAV akorları oluşturulur).
+*(The repo includes `models/emotion_cnn_4q.keras` and offline royalty-free MP3s in `data/music/`, plus the built-in Spotify Embedded Player. To train the local ViT-Base checkpoint on GPU, run `python notebooks/train_vit_4q_gpu.py`.)*
 
 ---
 
-## 2. Veri Seti ve TensorFlow Model Eğitimi (Üye 3)
+## Project Structure (4-Member Modular Design)
 
-### Açık Kaynak Veri Setleri
-1. **FER-2013 (Kaggle):** https://www.kaggle.com/datasets/msambare/fer2013
-2. **Microsoft FERPlus (MIT Lisansı):** https://github.com/microsoft/FERPlus (`fer2013new.csv`)
-
-### Eğitim Adımları
-* Kaggle'dan indirdiğiniz `train/` ve `test/` klasörlerini `data/fer2013/` içine koyun *(veya `fer2013.csv` + `fer2013new.csv` dosyalarını aynı klasöre bırakın)*.
-* Google Colab'de veya bilgisayarınızda eğitim betiğini çalıştırın:
-
-```bash
-python notebooks/train_ferplus_4q_tf.py
-```
-
-* Eğitim tamamlandığında:
-  * `models/emotion_cnn_4q.keras` model dosyası kaydedilir ve `app.py` otomatik olarak gerçek CNN modeline geçer.
-  * `models/confusion_matrix_4q.png` ve **Karanlık Ortamda Ön İşlemesiz vs. CLAHE'li Ablasyon Sonucu** ekrana yazdırılır.
-
----
-
-## 3. Faz 1 Telifsiz Müzik Dosyalarını Ekleme (Üye 4)
-
-[FreePD (CC0)](https://freepd.com/) veya [Pixabay Music](https://pixabay.com/music/) üzerinden indirdiğiniz `.mp3` veya `.wav` şarkıları ilgili duygu klasörlerine atmanız yeterlidir:
-
-* `data/music/happy/` — Neşeli, enerjik şarkılar
-* `data/music/angry/` — Güçlü ritimli, yüksek enerjili şarkılar
-* `data/music/sad/` — Sakin, akustik, melankolik şarkılar
-* `data/music/relaxed/` — Huzurlu, lo-fi, ambient şarkılar
-
----
-
-## 4. 4 Kişilik Ekip Modül Dağılımı
-
-* **Üye 1 (`src/face_detector.py`):** OpenCV yüz lokalizasyonu, birden fazla yüzde ana kullanıcı seçimi, Affine göz hizalama ve Bilinear interpolasyon.
-* **Üye 2 (`src/preprocessing.py`):** Gri seviye dönüşümü, Median/Gaussian/Bilateral gürültü azaltma, Adaptif Gamma, Global Histogram Eşitleme vs. CLAHE ve bozulma simülatörü.
-* **Üye 3 (`src/model_tf.py`, `notebooks/train_ferplus_4q_tf.py`):** FER-2013 / FERPlus 4-sınıf veri hattı, TensorFlow/Keras CNN eğitimi, Confusion Matrix ve CLAHE ablasyon deneyi.
-* **Üye 4 (`src/music_player.py`, `app.py`):** Baskın duygu ve Russell Valence–Arousal 4-bölge grafiği, yerel müzik yönetimi ve Streamlit web paneli.
+* **Member 1 (`src/face_detector.py`):** OpenCV Haar Cascade localization, primary user selection, eye-based Affine alignment, and Bilinear resampling.
+* **Member 2 (`src/preprocessing.py`):** Grayscale conversion, Bilateral/Median/Gaussian filtering, Adaptive Gamma, Global HE vs. CLAHE, and degradation simulator.
+* **Member 3 (`src/model_tf.py`, `src/model_vit.py`, `notebooks/`):** Scratch CNN, MobileNetV2 Transfer Learning, ViT-Base GPU fine-tuning, Confusion Matrices, and Ablation benchmarks.
+* **Member 4 (`src/music_player.py`, `app.py`):** Russell 4-Quadrant Valence–Arousal map, Mood Matching vs. Mood Regulation, Spotify Embedded Player, offline MP3 player, and Streamlit web dashboard.
+* **Report & Figures (`reports/`):** Publication-ready figures (`fig1`, `fig2`, `fig3`) and full English report draft ([Final_Project_Report_Draft.md](reports/Final_Project_Report_Draft.md)).

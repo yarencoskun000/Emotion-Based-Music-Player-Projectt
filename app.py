@@ -1,5 +1,11 @@
 """
 Emotion-Based Music Player — Streamlit Web Dashboard (English)
+Features:
+- EEM463 Image Processing Pipeline (Haar Cascade, Affine Eye Alignment, Bilateral/Median/Gaussian, Adaptive Gamma, HE vs. CLAHE)
+- Multi-Model Support (High-Accuracy Vision Transformer + TensorFlow MobileNetV2 Transfer Learning)
+- Russell 4-Quadrant Valence-Arousal Visualization + Mood Matching & Mood Regulation
+- Official Spotify Embedded Player (Online) + Royalty-Free Local MP3 Player (Offline Backup)
+
 Run with:
     streamlit run app.py
 """
@@ -12,6 +18,7 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image
 
 from src.face_detector import FaceLocalizer, draw_face_annotations
@@ -20,12 +27,15 @@ from src.music_player import (
     EMOTION_DISPLAY_LABELS,
     compute_valence_arousal,
     list_tracks_for_emotion,
+    pick_spotify_track,
     pick_track,
+    resolve_target_mood,
 )
 from src.preprocessing import run_dip_pipeline
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODEL_PATH = PROJECT_ROOT / "models" / "emotion_cnn_4q.keras"
+VIT_MODEL_DIR = PROJECT_ROOT / "models" / "vit_emotion_4q"
 MUSIC_ROOT = PROJECT_ROOT / "data" / "music"
 DATASET_TEST_ROOT = PROJECT_ROOT / "archive" / "test"
 
@@ -49,9 +59,21 @@ def get_face_localizer() -> FaceLocalizer:
 
 
 @st.cache_resource
-def get_classifier(model_file_str: str, mtime: float) -> EmotionClassifierTF:
+def get_tf_classifier(model_file_str: str, mtime: float) -> EmotionClassifierTF:
     path_obj = Path(model_file_str) if mtime > 0 else None
     return EmotionClassifierTF(model_path=path_obj)
+
+
+@st.cache_resource
+def get_vit_classifier(vit_dir_str: str, exists_flag: bool):
+    if not exists_flag:
+        return None
+    try:
+        from src.model_vit import EmotionClassifierViT
+
+        return EmotionClassifierViT(Path(vit_dir_str))
+    except Exception:
+        return None
 
 
 @st.cache_data
@@ -75,10 +97,11 @@ def pick_random_dataset_image(category_filter: str) -> Optional[Tuple[Path, str]
     all_samples = index_dataset_samples(str(DATASET_TEST_ROOT))
     if not all_samples:
         return None
-    if category_filter != "All":
-        filtered = [s for s in all_samples if s[1] == category_filter]
-    else:
-        filtered = all_samples
+    filtered = (
+        [s for s in all_samples if s[1] == category_filter]
+        if category_filter != "All"
+        else all_samples
+    )
     if not filtered:
         return None
     chosen_path, chosen_label = random.choice(filtered)
@@ -151,19 +174,48 @@ def main() -> None:
     st.title("🎵 Emotion-Based Music Player")
     st.caption(
         "EEM463 Image Processing Project — Face Localization, CLAHE Enhancement, "
-        "TensorFlow 4-Quadrant Emotion Recognition & Automated Music Playback"
+        "4-Quadrant Emotion Recognition & Spotify / Local Music Playback"
     )
 
     model_mtime = MODEL_PATH.stat().st_mtime if MODEL_PATH.exists() else 0.0
-    classifier = get_classifier(str(MODEL_PATH), model_mtime)
+    tf_classifier = get_tf_classifier(str(MODEL_PATH), model_mtime)
+    vit_classifier = get_vit_classifier(str(VIT_MODEL_DIR), VIT_MODEL_DIR.exists())
 
-    # Sidebar: Model Status & DIP Parameters
+    # Sidebar: Model Selection, Music Settings & DIP Parameters
     with st.sidebar:
-        st.header("🧠 Model Status")
-        if classifier.is_loaded:
-            st.success("✅ Trained TensorFlow CNN Active (`emotion_cnn_4q.keras`)")
+        st.header("🧠 Emotion Classifier")
+        available_backends = []
+        if vit_classifier is not None:
+            available_backends.append("Vision Transformer (ViT — High Accuracy)")
+        available_backends.append("TensorFlow MobileNetV2 (Transfer Learning)")
+
+        selected_backend = st.selectbox("Active Model", options=available_backends, index=0)
+        if selected_backend.startswith("Vision Transformer") and vit_classifier is not None:
+            classifier = vit_classifier
+            st.success("✅ ViT Emotion Classifier Active")
         else:
-            st.warning("⚠️ Demo Fallback Mode (Train model to activate CNN)")
+            classifier = tf_classifier
+            if tf_classifier.is_loaded:
+                st.success("✅ TensorFlow MobileNetV2 Active (`emotion_cnn_4q.keras`)")
+            else:
+                st.warning("⚠️ Demo Fallback Mode")
+
+        st.divider()
+        st.header("🎧 Music Player Settings")
+        player_source = st.radio(
+            "Playback Source",
+            options=["Spotify Player (Online)", "Local Royalty-Free MP3 (Offline)"],
+            index=0,
+        )
+        strategy_key = st.radio(
+            "Recommendation Strategy",
+            options=["matching", "regulation"],
+            format_func=lambda x: {
+                "matching": "🎯 Mood Matching (Match my emotion)",
+                "regulation": "🌈 Mood Regulation (Calm / Uplift negative mood)",
+            }[x],
+            index=0,
+        )
 
         st.divider()
         st.header("⚙️ Image Processing (DIP) Settings")
@@ -194,7 +246,7 @@ def main() -> None:
             }[x],
         )
 
-    # Input Mode Selector (Random Dataset / Webcam / Manual Upload)
+    # Input Mode Selector
     input_mode = st.radio(
         "Select Input Source",
         options=["🎲 Random Dataset Photo", "📷 Webcam Capture", "🖼️ Upload Photo"],
@@ -225,9 +277,8 @@ def main() -> None:
             picked = pick_random_dataset_image(cat_filter)
             if picked is not None:
                 st.session_state["random_sample"] = (str(picked[0]), picked[1])
-                # Force fresh song pick for new sample
                 for k in list(st.session_state.keys()):
-                    if k.startswith("selected_track_"):
+                    if k.startswith("selected_track_") or k.startswith("selected_spotify_"):
                         del st.session_state[k]
 
         if "random_sample" in st.session_state:
@@ -283,9 +334,10 @@ def main() -> None:
         degradation_mode=degradation_mode,
     )
 
-    # Stage 3: TensorFlow 4-Quadrant Emotion Classification (Dominant Emotion)
+    # Stage 3: 4-Quadrant Emotion Classification (Dominant Emotion)
     pred = classifier.predict(dip_out["clahe_final"])
     valence, arousal = compute_valence_arousal(pred.probabilities)
+    target_mood, strategy_note = resolve_target_mood(pred.dominant_emotion, strategy=strategy_key)
 
     # --- Section 1: Image Processing Pipeline Showcase ---
     st.subheader("1. Image Processing Pipeline Stages (EEM463)")
@@ -330,7 +382,7 @@ def main() -> None:
 
     # --- Section 2: Dominant Emotion & Automated Music Player ---
     st.subheader("2. Dominant Emotion Analysis & Automated Music Player")
-    left_col, right_col = st.columns([1.05, 1.0])
+    left_col, right_col = st.columns([1.08, 1.0])
 
     with left_col:
         st.success(
@@ -353,22 +405,47 @@ def main() -> None:
             st.progress(prob_val, text=f"{EMOTION_DISPLAY_LABELS[cls_name]}: {prob_val * 100:.1f}%")
 
         st.divider()
-        state_key = f"selected_track_{pred.dominant_emotion}"
-        available_tracks = list_tracks_for_emotion(MUSIC_ROOT, pred.dominant_emotion)
-        if state_key not in st.session_state or st.session_state[state_key] not in available_tracks:
-            st.session_state[state_key] = pick_track(MUSIC_ROOT, pred.dominant_emotion)
+        st.caption(f"🧭 {strategy_note}")
 
-        current_track = st.session_state[state_key]
-        if current_track is not None:
+        if player_source.startswith("Spotify"):
+            sp_key = f"selected_spotify_{target_mood}"
+            if sp_key not in st.session_state:
+                st.session_state[sp_key] = pick_spotify_track(target_mood, valence, arousal)
+            sp_track = st.session_state[sp_key]
+
             st.markdown(
-                f"🎶 **Now Playing (`{pred.dominant_emotion.lower()}/`):** `{current_track.name}`"
+                f"🎧 **Spotify Recommendation ({target_mood}):** "
+                f"**{sp_track.title}** — *{sp_track.artist}* "
+                f"(`Valence: {sp_track.valence:.2f}`, `Energy: {sp_track.energy:.2f}`)"
             )
-            st.audio(str(current_track))
-            if len(available_tracks) > 1 and st.button("🔀 Play Another Track in This Mood"):
-                st.session_state[state_key] = pick_track(
-                    MUSIC_ROOT, pred.dominant_emotion, exclude_path=current_track
+            components.iframe(sp_track.embed_url, height=152)
+
+            b1, b2 = st.columns([1.2, 1.0])
+            with b1:
+                if st.button("🔀 Next Spotify Track in This Mood", use_container_width=True):
+                    st.session_state[sp_key] = pick_spotify_track(
+                        target_mood, valence, arousal, exclude_track_id=sp_track.track_id
+                    )
+                    st.rerun()
+            with b2:
+                st.link_button("↗ Open in Spotify App", sp_track.open_url, use_container_width=True)
+        else:
+            state_key = f"selected_track_{target_mood}"
+            available_tracks = list_tracks_for_emotion(MUSIC_ROOT, target_mood)
+            if state_key not in st.session_state or st.session_state[state_key] not in available_tracks:
+                st.session_state[state_key] = pick_track(MUSIC_ROOT, target_mood)
+
+            current_track = st.session_state[state_key]
+            if current_track is not None:
+                st.markdown(
+                    f"🎶 **Now Playing Local MP3 (`{target_mood.lower()}/`):** `{current_track.name}`"
                 )
-                st.rerun()
+                st.audio(str(current_track))
+                if len(available_tracks) > 1 and st.button("🔀 Play Another Local Track"):
+                    st.session_state[state_key] = pick_track(
+                        MUSIC_ROOT, target_mood, exclude_path=current_track
+                    )
+                    st.rerun()
 
     with right_col:
         st.pyplot(plot_valence_arousal_quadrants(valence, arousal, pred.dominant_emotion))
