@@ -28,7 +28,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.model_tf import EMOTION_CLASSES, build_emotion_cnn_4q
+from src.model_tf import EMOTION_CLASSES, build_emotion_cnn_4q, remove_random_augmentation
 from src.preprocessing import apply_clahe, apply_denoise, simulate_degradation
 
 # Alfabetik sıra: 0=Angry, 1=Happy, 2=Relaxed (neutral), 3=Sad
@@ -208,6 +208,10 @@ def train_and_evaluate(
     hist_path = output_model_path.parent / "training_history_4q.png"
     plt.savefig(hist_path, dpi=180)
     print(f"Eğitim grafiği kaydedildi: {hist_path}")
+
+    # Rastgele artırma katmanları tahminde de açık kalabiliyor; ölçümden önce çıkarılır.
+    model = remove_random_augmentation(model)
+    model.compile(loss="categorical_crossentropy", metrics=["accuracy"])
 
     # 1. Standart CLAHE Test Değerlendirmesi ve Confusion Matrix
     y_true = np.argmax(y_test, axis=1)

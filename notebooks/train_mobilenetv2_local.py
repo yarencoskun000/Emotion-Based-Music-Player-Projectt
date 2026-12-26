@@ -25,7 +25,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.model_tf import EMOTION_CLASSES
+from src.model_tf import EMOTION_CLASSES, remove_random_augmentation
 from src.preprocessing import apply_clahe, apply_denoise, simulate_degradation
 
 IMG_SIZE = 96
@@ -160,7 +160,8 @@ def main() -> None:
     )
 
     print("[3/4] En iyi MobileNetV2 modeli değerlendiriliyor...")
-    best_model = tf.keras.models.load_model(str(candidate_path))
+    # Rastgele artırma katmanları tahminde de açık kalabiliyor; ölçümden önce çıkarılır.
+    best_model = remove_random_augmentation(tf.keras.models.load_model(str(candidate_path)))
     y_true = np.argmax(y_test, axis=1)
     y_pred = np.argmax(best_model.predict(x_test, batch_size=128, verbose=0), axis=1)
     acc = float((y_true == y_pred).mean())
