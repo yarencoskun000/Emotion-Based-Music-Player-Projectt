@@ -1,0 +1,6 @@
+condition,raw_acc,bilateral_clahe_acc,smart_nlm_clahe_acc,smart_filter_triggered_pct
+Clean,74.27,76.27,72.93,7.9
+Dark Room (gamma=2.4),71.16,72.37,70.78,7.6
+"Side Shadow i(x,y)",72.62,73.31,72.29,0.5
+Medium Noise (sigma=10),67.57,73.54,72.41,100.0
+Strong Noise (sigma=18),59.79,63.51,64.98,100.0

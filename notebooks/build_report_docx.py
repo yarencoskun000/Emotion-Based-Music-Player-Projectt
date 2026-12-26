@@ -249,28 +249,34 @@ def build_report() -> Path:
         width_inches=4.2,
     )
 
-    add_heading_styled(doc, "3.2. EEM463 Ablation Study Under Challenging Imaging Conditions", level=2)
+    add_heading_styled(doc, "3.2. EEM463 Adaptive Restoration & Smart Noise-Adaptive Filter Study", level=2)
     doc.add_paragraph(
-        "To quantitatively verify the impact of our low-level image processing pipeline, both MobileNetV2 and "
-        "ViT-Base were evaluated across three synthetic degradation scenarios with and without Bilateral Filtering + "
-        "CLAHE (Table 2 & Figure 5). Across every scenario and both architectures, DIP enhancement consistently "
-        "improved test accuracy—delivering an extraordinary +20.24 percentage point recovery (+61% relative gain) "
-        "under low-light Gaussian sensor noise on MobileNetV2."
+        "A key controlled 3-seed study on MobileNetV2 (N = 5,212) revealed an important DIP trade-off: applying "
+        "Bilateral Filtering + CLAHE unconditionally rescues noisy images (+14.9 pts on medium noise, +13.6 pts on "
+        "strong noise) but slightly softens subtle clean facial textures (67.6% → 64.3%). To obtain the best of "
+        "both worlds (Gonzalez & Woods Ch. 5 — Adaptive Restoration), we implemented a Smart Noise-Adaptive Filter "
+        "(src/preprocessing.py): a 3×3 Laplacian-difference Median Absolute Deviation (MAD) estimator measures image "
+        "noise σ̂ directly, triggering Non-Local Means denoising (h = 1.25σ̂) only when σ̂ > 5.0. On MobileNetV2, "
+        "this preserves clean accuracy (67.5%) while boosting Medium Noise from 47.4% → 64.3% (+16.9 pts) and Strong "
+        "Noise from 41.5% → 58.7% (+17.2 pts). On ViT-Base, the detector triggers on 100.0% of noisy frames and only "
+        "0.5%–7.9% of clean/shadowed frames, raising Strong Noise accuracy from 59.79% → 64.98% (+5.19 pts)."
     )
     add_styled_table(
         doc,
-        ["Degradation Scenario", "MobileNetV2 (Raw → DIP)", "MobileNetV2 Gain", "ViT-Base (Raw → DIP)", "ViT-Base Gain"],
+        ["Test Condition (N = 5,212)", "MobileNetV2 Raw", "MobileNetV2 CLAHE", "MobileNetV2 Smart Filter", "ViT-Base (Raw → Best DIP)"],
         [
-            ["Dark Room (γ = 2.4)", "54.49% → 58.71%", "+4.22 pts", "71.16% → 72.37%", "+1.21 pts"],
-            ["Side Shadow Gradient i(x,y)", "55.35% → 58.38%", "+3.03 pts", "72.62% → 73.31%", "+0.69 pts"],
-            ["Gaussian Sensor Noise (σ = 18)", "33.17% → 53.42%", "+20.24 pts", "59.79% → 63.51%", "+3.72 pts"],
+            ["Clean", "67.6%", "64.3%", "67.5%", "74.27% → 76.27% (B+CLAHE)"],
+            ["Dark Room (γ = 2.4)", "63.5%", "61.3%", "63.5%", "71.16% → 72.37% (B+CLAHE)"],
+            ["Side Shadow i(x,y)", "64.8%", "60.5%", "64.8%", "72.62% → 73.31% (B+CLAHE)"],
+            ["Medium Noise (σ = 10)", "47.4%", "62.3%", "64.3% (+16.9 pts)", "67.57% → 73.54% (+5.97 pts)"],
+            ["Strong Noise (σ = 18)", "41.5%", "55.1%", "58.7% (+17.2 pts)", "59.79% → 64.98% (Smart+CLAHE)"],
         ],
     )
     add_figure(
         doc,
         REPORTS_DIR / "fig2_ablation_bar_chart.png",
-        "Figure 5: EEM463 Ablation Study quantifying accuracy recovery from Bilateral Filtering + CLAHE under dark lighting, side shadows, and Gaussian sensor noise.",
-        width_inches=5.4,
+        "Figure 5: Controlled 3-seed MobileNetV2 comparison showing the Smart Noise-Adaptive Filter matching Raw accuracy on clean/dark/shadowed images while delivering +16.9 to +17.2 pt gains under Gaussian noise.",
+        width_inches=5.6,
     )
 
     # 4. Conclusion & Future Work

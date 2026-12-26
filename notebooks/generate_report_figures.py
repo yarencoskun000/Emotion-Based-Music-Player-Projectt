@@ -75,63 +75,50 @@ def generate_fig1_dip_comparison(reports_dir: Path) -> None:
 
 
 def generate_fig2_ablation_chart(reports_dir: Path) -> None:
-    """Ölçülen MobileNetV2 EEM463 Ablasyon sonuçlarının çubuk grafiği."""
+    """5-Condition Smart Noise-Adaptive Filter Comparison (3-seed MobileNetV2 avg, N=5,212)."""
     scenarios = [
-        "Dark Room\n(Gamma = 2.4)",
-        "Side Shadow\nGradient i(x,y)",
-        "Gaussian Noise\n(sigma = 18)",
+        "Clean",
+        "Dark Room\n(γ = 2.4)",
+        "Side Shadow\ni(x,y)",
+        "Medium Noise\n(σ = 10)",
+        "Strong Noise\n(σ = 18)",
     ]
-    raw_scores = [54.49, 55.35, 33.17]
-    dip_scores = [58.71, 58.38, 53.42]
-    gains = [d - r for r, d in zip(raw_scores, dip_scores)]
+    no_filter = [67.6, 63.5, 64.8, 47.4, 41.5]
+    always_clahe = [64.3, 61.3, 60.5, 62.3, 55.1]
+    smart_filter = [67.5, 63.5, 64.8, 64.3, 58.7]
 
     x = np.arange(len(scenarios))
-    width = 0.34
+    width = 0.26
 
-    fig, ax = plt.subplots(figsize=(8.6, 5.0), dpi=240)
-    bars_raw = ax.bar(
-        x - width / 2, raw_scores, width, label="Without DIP (Raw Input)", color="#95a5a6", edgecolor="#2c3e50"
-    )
-    bars_dip = ax.bar(
-        x + width / 2, dip_scores, width, label="With Bilateral Filter + CLAHE", color="#2ecc71", edgecolor="#1e8449"
-    )
+    fig, ax = plt.subplots(figsize=(10.0, 5.1), dpi=240)
+    b1 = ax.bar(x - width, no_filter, width, label="No Preprocessing (Raw)", color="#95a5a6", edgecolor="#2c3e50")
+    b2 = ax.bar(x, always_clahe, width, label="Always Bilateral + CLAHE", color="#3498db", edgecolor="#1b4f72")
+    b3 = ax.bar(x + width, smart_filter, width, label="Smart Noise-Adaptive Filter (NLM)", color="#2ecc71", edgecolor="#1e8449")
 
-    for bar in bars_raw:
-        h = bar.get_height()
-        ax.text(
-            bar.get_x() + bar.get_width() / 2,
-            h + 1.1,
-            f"{h:.2f}%",
-            ha="center",
-            va="bottom",
-            fontsize=9.5,
-            color="#2c3e50",
-        )
+    for bars, bold in [(b1, False), (b2, False), (b3, True)]:
+        for bar in bars:
+            h = bar.get_height()
+            ax.text(
+                bar.get_x() + bar.get_width() / 2,
+                h + 0.8,
+                f"{h:.1f}%",
+                ha="center",
+                va="bottom",
+                fontsize=8.2 if not bold else 8.6,
+                fontweight="bold" if bold else "normal",
+                color="#196f3d" if bold else "#2c3e50",
+            )
 
-    for bar, gain in zip(bars_dip, gains):
-        h = bar.get_height()
-        ax.text(
-            bar.get_x() + bar.get_width() / 2,
-            h + 1.1,
-            f"{h:.2f}%\n(+{gain:.2f} pts)",
-            ha="center",
-            va="bottom",
-            fontsize=9.5,
-            fontweight="bold",
-            color="#196f3d",
-        )
-
-    ax.axhline(63.70, color="#2980b9", linestyle="--", linewidth=1.4, label="Clean Test Accuracy (63.70%)")
-    ax.set_ylabel("Test Accuracy (%)", fontsize=11, fontweight="bold")
+    ax.set_ylabel("Test Accuracy (%) — 3-Seed Mean", fontsize=10.5, fontweight="bold")
     ax.set_title(
-        "EEM463 Ablation Study: Impact of Bilateral Filtering + CLAHE (N = 5,212)",
-        fontsize=12,
+        "EEM463 Adaptive Restoration: Raw vs. Always CLAHE vs. Smart Noise-Adaptive Filter (MobileNetV2, N = 5,212)",
+        fontsize=11.2,
         fontweight="bold",
         pad=12,
     )
     ax.set_xticks(x)
-    ax.set_xticklabels(scenarios, fontsize=10.5)
-    ax.set_ylim(0, 74)
+    ax.set_xticklabels(scenarios, fontsize=9.8)
+    ax.set_ylim(0, 80)
     ax.grid(axis="y", alpha=0.25)
     ax.legend(loc="upper right", frameon=True)
     plt.tight_layout()

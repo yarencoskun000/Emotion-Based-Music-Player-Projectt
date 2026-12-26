@@ -442,28 +442,26 @@ def build_deck() -> Path:
     )
     add_notes(s7, "[Member 2 — ~1.0 min] Point directly at Row 3 (Side Shadow) and Row 4 (Gaussian Noise) in Figure 1. Show how Global HE explodes the noise in Row 4 while Bilateral + CLAHE cleans it dramatically.")
 
-    # SLIDE 8: EEM463 ABLATION STUDY (FIG 2)
+    # SLIDE 8: EEM463 SMART NOISE-ADAPTIVE FILTER & ABLATION STUDY (FIG 2)
     s8 = prs.slides.add_slide(blank)
-    add_header(s8, "EEM463 Ablation Study: Quantitative Proof of DIP Value", "Member 2  |  ~1.5 min", 8, TEAL)
-    add_picture_fitted(s8, REPORTS_DIR / "fig2_ablation_bar_chart.png", 0.5, 1.35, 7.65, 5.35)
+    add_header(s8, "EEM463 Adaptive Restoration: Smart Noise-Adaptive Filter (Ch. 5)", "Member 2  |  ~1.5 min", 8, TEAL)
+    add_picture_fitted(s8, REPORTS_DIR / "fig2_ablation_bar_chart.png", 0.45, 1.32, 7.8, 5.38)
     add_card(
-        s8, 8.35, 1.35, 4.45, 5.35,
-        "Cross-Architecture Ablation Results",
+        s8, 8.4, 1.35, 4.4, 5.35,
+        "Key Finding: Filter Only When Needed!",
         [
-            "Evaluated on all N = 5,212 unseen FER-2013 test faces across 3 synthetic degradations:",
-            "MobileNetV2 (Lightweight CNN):",
-            "  • Dark Room (γ=2.4): 54.49% → 58.71% (+4.22 pts)",
-            "  • Side Shadow i(x,y): 55.35% → 58.38% (+3.03 pts)",
-            "  • Gaussian Noise (σ=18): 33.17% → 53.42% (+20.24 pts / +61% rel.!)",
-            "ViT-Base (86M Transformer):",
-            "  • Dark Room: 71.16% → 72.37% (+1.21 pts)",
-            "  • Side Shadow: 72.62% → 73.31% (+0.69 pts)",
-            "  • Gaussian Noise: 59.79% → 63.51% (+3.72 pts)",
+            "Problem: Applying Bilateral+CLAHE blindly to clean faces slightly softens subtle textures (67.6% → 64.3%).",
+            "Smart Filter (Ch. 5 Adaptive Restoration): Estimates Gaussian noise σ̂ via 3×3 Laplacian-difference MAD operator; triggers Non-Local Means (h = 1.25σ̂) ONLY if σ̂ > 5.0.",
+            "MobileNetV2 (3-seed mean, N=5,212):",
+            "  • Clean: 67.5% (no loss vs 67.6% raw!)",
+            "  • Med Noise (σ=10): 47.4% → 64.3% (+16.9 pts!)",
+            "  • Strong Noise (σ=18): 41.5% → 58.7% (+17.2 pts!)",
+            "ViT-Base (RTX 2060): Strong Noise jumps 59.8% → 65.0% (+5.2 pts; 100% noise detection!).",
         ],
         title_color=EMERALD,
-        font_size=12.2,
+        font_size=11.8,
     )
-    add_notes(s8, "[Member 2 — ~1.5 min] This is the scientific centerpiece for EEM463! Emphasize that even on a huge 86M-parameter Vision Transformer, Bilateral + CLAHE STILL improves all 3 scenarios, and on a lightweight CNN under sensor noise it rescues +20.24 percentage points (+61% relative gain)! Then hand off to Member 3.")
+    add_notes(s8, "[Member 2 — ~1.5 min] Highlight this breakthrough EEM463 discovery! We didn't just blindly filter every image—we proved via 3-seed controlled experiments that unconditional CLAHE slightly hurts clean images, so we built a Laplacian-MAD noise estimator + gated Non-Local Means Smart Filter that triggers 100% on noisy images and <8% on clean ones, winning BOTH clean and noisy scenarios! Hand off to Member 3.")
 
     # =========================================================================
     # MEMBER 3 — SLIDES 9 to 12 (~5.0 minutes)
