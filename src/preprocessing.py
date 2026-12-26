@@ -13,6 +13,9 @@ from typing import Dict, Tuple
 import cv2
 import numpy as np
 
+# Estimated noise above which apply_smart_denoise filters. Chosen on held-out training images.
+SMART_NOISE_THRESHOLD = 5.0
+
 
 def to_grayscale(image_bgr_or_gray: np.ndarray) -> np.ndarray:
     """BGR görüntüyü 8-bit gri seviyeye çevirir."""
@@ -95,6 +98,34 @@ def simulate_degradation(gray: np.ndarray, mode: str = "none") -> np.ndarray:
         degraded = np.clip(gray.astype(np.float32) + noise, 0, 255)
         return degraded.astype(np.uint8)
     return gray.copy()
+
+
+def estimate_noise_sigma(gray: np.ndarray) -> float:
+    """
+    Estimates the standard deviation of Gaussian noise from the image itself.
+    The difference of two Laplacians cancels edges and smooth shading, so mostly noise is left;
+    the median keeps the remaining facial details from counting as noise.
+    """
+    kernel = np.array([[1, -2, 1], [-2, 4, -2], [1, -2, 1]], dtype=np.float32)
+    response = cv2.filter2D(gray.astype(np.float32), -1, kernel)[1:-1, 1:-1]
+    # The kernel scales noise by 6; median(|x|) = 0.6745 * sigma for Gaussian noise.
+    return float(np.median(np.abs(response)) / (6.0 * 0.6745))
+
+
+def apply_smart_denoise(
+    gray: np.ndarray, threshold: float = SMART_NOISE_THRESHOLD
+) -> Tuple[np.ndarray, float]:
+    """
+    Non-Local Means denoising that runs only on noisy images, with strength set by the noise.
+    Returns the image and the estimated noise. Clean images are returned unchanged.
+    """
+    sigma = estimate_noise_sigma(gray)
+    if sigma <= threshold:
+        return gray.copy(), sigma
+    denoised = cv2.fastNlMeansDenoising(
+        gray, None, h=1.25 * sigma, templateWindowSize=3, searchWindowSize=9
+    )
+    return denoised, sigma
 
 
 def run_dip_pipeline(

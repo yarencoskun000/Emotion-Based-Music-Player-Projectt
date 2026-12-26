@@ -31,11 +31,13 @@ from src.music_player import (
     pick_track,
     resolve_target_mood,
 )
-from src.preprocessing import run_dip_pipeline
+from src.preprocessing import SMART_NOISE_THRESHOLD, apply_smart_denoise, run_dip_pipeline
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODEL_PATH = PROJECT_ROOT / "models" / "emotion_cnn_4q.keras"
+SMART_MODEL_PATH = PROJECT_ROOT / "models" / "emotion_smart_filter_4q.keras"
 VIT_MODEL_DIR = PROJECT_ROOT / "models" / "vit_emotion_4q"
+SMART_BACKEND = "MobileNetV2 + Smart Filter (Noise-Adaptive)"
 MUSIC_ROOT = PROJECT_ROOT / "data" / "music"
 DATASET_TEST_ROOT = PROJECT_ROOT / "archive" / "test"
 
@@ -109,13 +111,15 @@ def pick_random_dataset_image(category_filter: str) -> Optional[Tuple[Path, str]
     return Path(chosen_path), chosen_label
 
 
-def plot_histograms(input_gray: np.ndarray, he_img: np.ndarray, clahe_img: np.ndarray):
-    """Plots comparative intensity histograms: Input vs. Global HE vs. CLAHE."""
+def plot_histograms(
+    input_gray: np.ndarray, he_img: np.ndarray, model_input: np.ndarray, model_input_title: str
+):
+    """Plots comparative intensity histograms: Input vs. Global HE vs. the image the model sees."""
     fig, axes = plt.subplots(1, 3, figsize=(9.5, 2.4), sharey=True)
     titles_imgs = [
         ("Input Grayscale Histogram", input_gray, "#7f8c8d"),
         ("Global HE (CDF)", he_img, "#e67e22"),
-        ("CLAHE (Local Contrast)", clahe_img, "#2ecc71"),
+        (model_input_title, model_input, "#2ecc71"),
     ]
     for ax, (title, img, color) in zip(axes, titles_imgs):
         ax.hist(img.ravel(), bins=32, range=(0, 256), color=color, alpha=0.85)
@@ -189,6 +193,8 @@ def main() -> None:
         if vit_classifier is not None:
             available_backends.append("Vision Transformer (ViT — High Accuracy)")
         available_backends.append("TensorFlow MobileNetV2 (Transfer Learning)")
+        if SMART_MODEL_PATH.exists():
+            available_backends.append(SMART_BACKEND)
 
         if vit_error is not None:
             st.warning(
@@ -201,6 +207,9 @@ def main() -> None:
         if selected_backend.startswith("Vision Transformer") and vit_classifier is not None:
             classifier = vit_classifier
             st.success("✅ ViT Emotion Classifier Active")
+        elif selected_backend == SMART_BACKEND:
+            classifier = get_tf_classifier(str(SMART_MODEL_PATH), SMART_MODEL_PATH.stat().st_mtime)
+            st.success("✅ MobileNetV2 + Smart Filter Active (`emotion_smart_filter_4q.keras`)")
         else:
             classifier = tf_classifier
             if tf_classifier.is_loaded:
@@ -228,6 +237,13 @@ def main() -> None:
         st.divider()
         st.header("⚙️ Image Processing (DIP) Settings")
         align_eyes = st.checkbox("Eye Alignment (Affine + Bilinear)", value=True)
+        # This model was trained on raw images, so it gets the smart filter instead of these steps.
+        smart_active = selected_backend == SMART_BACKEND
+        if smart_active:
+            st.caption(
+                "The smart filter measures the noise and cleans only noisy images, "
+                "so the settings below are not used."
+            )
         denoise_label = st.selectbox(
             "Spatial Denoising Filter",
             options=["bilateral", "median", "gaussian", "none"],
@@ -237,6 +253,7 @@ def main() -> None:
                 "gaussian": "Gaussian Filter (3x3)",
                 "none": "None (Raw)",
             }[x],
+            disabled=smart_active,
         )
         # On by default although the models were trained without it: on the 5,212 test images it
         # adds 1.9 (MobileNetV2) to 3.7 (CNN) points in the dark and changes little elsewhere.
@@ -244,8 +261,11 @@ def main() -> None:
             "Adaptive Gamma Correction",
             value=True,
             help="Brightens dark faces. Measured gain in the dark-room test: +1.9 points (MobileNetV2).",
+            disabled=smart_active,
         )
-        clip_limit = st.slider("CLAHE Contrast Limit (clipLimit)", 1.0, 4.0, 2.0, 0.5)
+        clip_limit = st.slider(
+            "CLAHE Contrast Limit (clipLimit)", 1.0, 4.0, 2.0, 0.5, disabled=smart_active
+        )
 
         st.divider()
         st.subheader("🔦 Challenging Lighting Simulator")
@@ -363,8 +383,19 @@ def main() -> None:
         degradation_mode=degradation_mode,
     )
 
+    if smart_active:
+        model_input, noise_sigma = apply_smart_denoise(dip_out["input_gray"])
+        filter_state = "cleaned" if noise_sigma > SMART_NOISE_THRESHOLD else "left unchanged"
+        model_input_caption = f"3. Smart Filter: noise {noise_sigma:.1f}, {filter_state} (Model Input)"
+        histogram_title = "Smart Filter Output"
+    else:
+        model_input = dip_out["clahe_final"]
+        gamma_step = f" + Gamma({float(dip_out['gamma_value'][0]):.2f})" if use_gamma else ""
+        model_input_caption = f"3. Denoise{gamma_step} + CLAHE (Model Input)"
+        histogram_title = "CLAHE (Local Contrast)"
+
     # Stage 3: 4-Quadrant Emotion Classification (Dominant Emotion)
-    pred = classifier.predict(dip_out["clahe_final"])
+    pred = classifier.predict(model_input)
     valence, arousal = compute_valence_arousal(pred.probabilities)
     target_mood, strategy_note = resolve_target_mood(pred.dominant_emotion, strategy=strategy_key)
 
@@ -396,21 +427,18 @@ def main() -> None:
             use_container_width=True,
         )
     with c4:
-        gamma_used = float(dip_out["gamma_value"][0])
         st.image(
-            dip_out["clahe_final"],
-            caption=(
-                f"3. Denoise + Gamma({gamma_used:.2f}) + CLAHE"
-                if use_gamma
-                else "3. Denoise + CLAHE (Model Input)"
-            ),
+            model_input,
+            caption=model_input_caption,
             clamp=True,
             use_container_width=True,
         )
 
-    with st.expander("📊 Compare Intensity Histograms (Input vs. Global HE vs. CLAHE)", expanded=True):
+    with st.expander("📊 Compare Intensity Histograms (Input vs. Global HE vs. Model Input)", expanded=True):
         st.pyplot(
-            plot_histograms(dip_out["input_gray"], dip_out["global_he"], dip_out["clahe_final"])
+            plot_histograms(
+                dip_out["input_gray"], dip_out["global_he"], model_input, histogram_title
+            )
         )
 
     # --- Section 2: Dominant Emotion & Automated Music Player ---

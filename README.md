@@ -17,6 +17,20 @@ An end-to-end **Emotion-Based Music Player** combining **Digital Image Processin
 * **Side Shadow Gradient $i(x,y)$:** `+3.03 pts` on MobileNetV2 / `+0.69 pts` on ViT-Base
 * **Low-Light Gaussian Sensor Noise ($\sigma = 18$):** **`+20.24 pts`** on MobileNetV2 / `+3.72 pts` on ViT-Base
 
+### Smart Filter (MobileNetV2, mean of 3 trainings)
+
+In the table above, one model trained only on CLAHE images is tested on raw and CLAHE inputs. For a like-for-like test we trained the same MobileNetV2 separately on raw and on Bilateral + CLAHE images. Fixed preprocessing then helps only on noisy images, so the smart filter estimates the noise first and applies Non-Local Means only when it is needed.
+
+| Test images | Trained and tested on raw | Trained and tested on Bilateral + CLAHE | Raw model + Smart Filter |
+| :--- | :---: | :---: | :---: |
+| Clean | 67.59% | 64.25% | 67.53% |
+| Dark Room | 63.51% | 61.28% | 63.50% |
+| Side Shadow | 64.77% | 60.49% | 64.77% |
+| Medium noise ($\sigma = 10$) | 47.42% | 62.26% | 64.30% |
+| Strong noise ($\sigma = 18$) | 41.46% | 55.15% | 58.73% |
+
+Reproduce with `notebooks/compare_raw_vs_clahe.py` and `notebooks/evaluate_smart_filter.py`. The noise is synthetic, and the ViT model has not been tested this way.
+
 ---
 
 ## Quick Start

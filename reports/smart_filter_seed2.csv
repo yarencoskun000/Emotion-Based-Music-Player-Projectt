@@ -1,0 +1,8 @@
+trained_on,seed,condition,test_input,accuracy_percent
+Raw,2,Clean,Smart filter,67.13
+Raw,2,Dark Room (gamma=2.4),Smart filter,63.14
+Raw,2,"Side Shadow i(x,y)",Smart filter,64.14
+Raw,2,Gaussian Noise (sigma=18),Smart filter,59.44
+Raw,2,Medium Noise (sigma=10),Smart filter,63.35
+Raw,2,Medium Noise (sigma=10),Raw,47.91
+Bilateral+CLAHE,2,Medium Noise (sigma=10),Bilateral+CLAHE,62.78
