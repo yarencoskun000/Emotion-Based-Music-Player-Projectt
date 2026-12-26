@@ -94,8 +94,8 @@ def build_emotion_cnn_4q(
 def remove_random_augmentation(model):
     """
     Returns an inference model that skips the RandomFlip/Rotation/Zoom/Contrast layers.
-    The saved MobileNetV2 file has training=True stored on these layers, so without this the
-    same photo is randomly distorted, and scored differently, on every prediction.
+    The saved models have training=True stored on these layers. Keras 3.15.1 ignores it, but
+    Keras 3.16.0 then distorts, and scores, the same photo differently on every prediction.
     Weights are shared with the original. Expects a plain layer-by-layer chain, like our models.
     """
     import tensorflow as tf

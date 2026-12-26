@@ -1,9 +1,10 @@
 """
 Re-measures a trained Keras model (scratch CNN or MobileNetV2) on the FER-2013 4-quadrant test set.
 
-Why: the saved models keep RandomFlip/Rotation/Zoom switched on during prediction, so accuracy
-measured directly on the loaded file is random. This script measures the model without them, and
-also reports the "as saved" accuracy to show how much the bug changed the result.
+Why: the saved models store training=True on RandomFlip/Rotation/Zoom. Keras 3.15.1 (used for the
+report) ignores it, but Keras 3.16.0 applies it during prediction, which makes results random.
+This script measures the model without those layers, so the result does not depend on the Keras
+version, and also reports the "as saved" accuracy on the installed version.
 
 Needs archive/test/{angry,happy,neutral,sad}. Nothing is trained and no model file is changed.
 

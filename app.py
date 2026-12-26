@@ -238,11 +238,12 @@ def main() -> None:
                 "none": "None (Raw)",
             }[x],
         )
-        # Off by default: the classifiers were trained on Bilateral + CLAHE without gamma.
+        # On by default although the models were trained without it: on the 5,212 test images it
+        # adds 1.9 (MobileNetV2) to 3.7 (CNN) points in the dark and changes little elsewhere.
         use_gamma = st.checkbox(
             "Adaptive Gamma Correction",
-            value=False,
-            help="The models were trained without gamma. Turn it on to explore its visual effect.",
+            value=True,
+            help="Brightens dark faces. Measured gain in the dark-room test: +1.9 points (MobileNetV2).",
         )
         clip_limit = st.slider("CLAHE Contrast Limit (clipLimit)", 1.0, 4.0, 2.0, 0.5)
 

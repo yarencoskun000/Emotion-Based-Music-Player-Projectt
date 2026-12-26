@@ -1,0 +1,18 @@
+condition,preprocessing,accuracy_percent
+Clean,Raw,58.58
+Clean,Bilateral+CLAHE,63.7
+Clean,Bilateral+Gamma+CLAHE,63.47
+Dark Room (gamma=2.4),Raw,54.49
+Dark Room (gamma=2.4),Bilateral+CLAHE,58.71
+Dark Room (gamma=2.4),Bilateral+Gamma+CLAHE,60.57
+"Side Shadow i(x,y)",Raw,55.35
+"Side Shadow i(x,y)",Bilateral+CLAHE,58.38
+"Side Shadow i(x,y)",Bilateral+Gamma+CLAHE,58.54
+Gaussian Noise (sigma=18),Raw,33.17
+Gaussian Noise (sigma=18),Bilateral+CLAHE,53.42
+Gaussian Noise (sigma=18),Bilateral+Gamma+CLAHE,52.84
+"Clean, as saved (random layers on)",Bilateral+CLAHE,60.51
+"Clean, as saved (random layers on)",Bilateral+CLAHE,60.23
+"Clean, as saved (random layers on)",Bilateral+CLAHE,60.02
+"Clean, as saved (random layers on)",Bilateral+CLAHE,60.15
+"Clean, as saved (random layers on)",Bilateral+CLAHE,60.97
