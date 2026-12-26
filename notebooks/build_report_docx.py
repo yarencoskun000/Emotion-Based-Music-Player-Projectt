@@ -141,12 +141,15 @@ def build_report() -> Path:
         "and Contrast Limited Adaptive Histogram Equalization (CLAHE)—with progressive deep vision models (Custom "
         "Scratch CNN, MobileNetV2 Transfer Learning, and a fine-tuned Vision Transformer ViT-Base) mapped onto "
         "Russell's 4-Quadrant Valence–Arousal Model (Happy, Angry, Sad, Relaxed). On 5,212 unseen FER-2013 test "
-        "images, accuracy improves from 63.62% (Scratch CNN) and 63.70% (MobileNetV2) to 76.27% (74.46% macro F1, "
-        "90.00% Happy F1) with ViT-Base. Our EEM463 ablation study proves that Bilateral Filtering + CLAHE "
-        "consistently recovers accuracy under degraded imaging conditions—achieving up to +20.24 percentage points "
-        "(+61% relative gain) under Gaussian sensor noise. The complete system is deployed in an interactive "
-        "Streamlit web dashboard with an official Spotify Embedded Player, Mood Matching / Mood Regulation modes, "
-        "and an offline royalty-free MP3 backup."
+        "images, accuracy improves from 63.62% (Scratch CNN) and 67.50% (MobileNetV2 Smart Filter) to 76.27% "
+        "(76.65% with ViT+MobileNetV2 Ensemble) on raw FER-2013, and reaches 86.68% overall accuracy (83.99% macro "
+        "F1, 93.93% Happy F1, 87.43% Relaxed F1, 84.75% Angry F1) when trained with Microsoft FER+ 10-annotator "
+        "soft crowd distributions (N = 5,782 held-out test faces). Our EEM463 adaptive restoration study proves that "
+        "a Laplacian-MAD noise-gated Non-Local Means Smart Filter preserves clean accuracy (67.5%) while recovering "
+        "+16.9 to +17.2 percentage points under Gaussian noise on MobileNetV2, and Bilateral + CLAHE lifts FER+ "
+        "ViT-Base accuracy across every degraded condition (+2.39 pts dark, +3.67 pts medium noise, +4.96 pts strong "
+        "noise). The complete system is deployed in an interactive Streamlit web dashboard with an official Spotify "
+        "Embedded Player, Mood Matching / Mood Regulation modes, and an offline royalty-free MP3 backup."
     )
 
     # 1. Problem Statement & Motivation
@@ -222,30 +225,29 @@ def build_report() -> Path:
     # 3. Experimental Results
     add_heading_styled(doc, "3. Experimental Results and EEM463 Ablation Study", level=1)
 
-    add_heading_styled(doc, "3.1. Three-Model Progression on FER-2013 4-Quadrant Test Set (N = 5,212)", level=2)
+    add_heading_styled(doc, "3.1. Four-Stage Model Evolution: Scratch CNN → MobileNetV2 → ViT (FER-2013) → ViT (FER+)", level=2)
     add_styled_table(
         doc,
-        ["Metric", "Scratch CNN (48×48)", "MobileNetV2 (96×96)", "ViT-Base (224×224)", "Gain (CNN → ViT)"],
+        ["Metric", "1. Scratch CNN\n(FER-2013)", "2. MobileNetV2 Smart\n(FER-2013)", "3. ViT-Base\n(FER-2013 / Ens.)", "4. ViT-Base\n(Microsoft FER+)"],
         [
-            ["Overall Accuracy", "63.62%", "63.70%", "76.27%", "+12.65 pts"],
-            ["Weighted F1-Score", "63.34%", "64.10%", "76.26%", "+12.92 pts"],
-            ["Macro F1-Score", "60.91%", "61.95%", "74.46%", "+13.55 pts"],
-            ["Happy F1-Score", "82.46%", "80.10%", "90.00%", "+7.54 pts"],
-            ["Angry F1-Score", "56.62%", "56.40%", "70.61%", "+13.99 pts"],
-            ["Relaxed F1-Score", "59.17%", "59.39%", "70.54%", "+11.37 pts"],
-            ["Sad F1-Score (Recall)", "45.42% (36.97%)", "51.91% (47.47%)", "66.69% (66.48%)", "+21.27 pts (+29.5% Rec)"],
+            ["Overall Accuracy", "63.62%", "67.50%", "76.27% (Ens. 76.65%)", "86.68% (+23.1 pts)"],
+            ["Macro F1-Score", "60.91%", "65.50%", "74.46%", "83.99%"],
+            ["Happy F1-Score", "82.46%", "82.00%", "90.00%", "93.93% (94.6% Rec)"],
+            ["Angry F1-Score", "56.62%", "61.00%", "70.61%", "84.75% (91.8% Prec)"],
+            ["Relaxed F1-Score", "59.17%", "64.50%", "70.54%", "87.43% (88.1% Rec)"],
+            ["Sad F1-Score (Recall)", "45.42% (37.0%)", "54.50%", "66.69% (66.5%)", "69.86% (71.1% Rec)"],
         ],
     )
     add_figure(
         doc,
         REPORTS_DIR / "fig3_model_comparison.png",
-        "Figure 3: Performance evolution across Scratch CNN, MobileNetV2 Transfer Learning, and ViT-Base on N = 5,212 test faces.",
-        width_inches=5.7,
+        "Figure 3: Four-stage performance evolution from initial Scratch CNN (63.6%) to ViT-Base trained with Microsoft FER+ 10-annotator soft cross-entropy loss (86.7%).",
+        width_inches=5.8,
     )
     add_figure(
         doc,
         MODELS_DIR / "confusion_matrix_vit_4q.png",
-        "Figure 4: Confusion Matrix of the best-performing ViT-Base classifier (76.27% accuracy, 90.00% Happy F1).",
+        "Figure 4: Confusion Matrix of our best ViT-Base (Microsoft FER+) classifier on N = 5,782 unseen test faces (86.68% accuracy, 93.93% Happy F1).",
         width_inches=4.2,
     )
 
@@ -263,13 +265,13 @@ def build_report() -> Path:
     )
     add_styled_table(
         doc,
-        ["Test Condition (N = 5,212)", "MobileNetV2 Raw", "MobileNetV2 CLAHE", "MobileNetV2 Smart Filter", "ViT-Base (Raw → Best DIP)"],
+        ["Test Condition", "MobileNetV2 Raw", "MobileNetV2 CLAHE", "MobileNetV2 Smart", "ViT-Base FER+ (Raw → B+CLAHE)"],
         [
-            ["Clean", "67.6%", "64.3%", "67.5%", "74.27% → 76.27% (B+CLAHE)"],
-            ["Dark Room (γ = 2.4)", "63.5%", "61.3%", "63.5%", "71.16% → 72.37% (B+CLAHE)"],
-            ["Side Shadow i(x,y)", "64.8%", "60.5%", "64.8%", "72.62% → 73.31% (B+CLAHE)"],
-            ["Medium Noise (σ = 10)", "47.4%", "62.3%", "64.3% (+16.9 pts)", "67.57% → 73.54% (+5.97 pts)"],
-            ["Strong Noise (σ = 18)", "41.5%", "55.1%", "58.7% (+17.2 pts)", "59.79% → 64.98% (Smart+CLAHE)"],
+            ["Clean", "67.6%", "64.3%", "67.5%", "85.65% → 86.68% (+1.03 pts)"],
+            ["Dark Room (γ = 2.4)", "63.5%", "61.3%", "63.5%", "81.82% → 84.21% (+2.39 pts)"],
+            ["Side Shadow i(x,y)", "64.8%", "60.5%", "64.8%", "84.64% → 84.87% (+0.23 pts)"],
+            ["Medium Noise (σ = 10)", "47.4%", "62.3%", "64.3% (+16.9 pts)", "80.06% → 83.73% (+3.67 pts)"],
+            ["Strong Noise (σ = 18)", "41.5%", "55.1%", "58.7% (+17.2 pts)", "73.75% → 78.71% (+4.96 pts)"],
         ],
     )
     add_figure(

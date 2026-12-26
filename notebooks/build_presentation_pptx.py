@@ -266,9 +266,9 @@ def build_deck() -> Path:
         s2, 6.85, 4.15, 5.9, 2.6,
         "Key Project Outcomes",
         [
-            "3-model evolution lifting 4-quadrant accuracy from 63.62% → 76.27% (90.00% Happy F1).",
-            "Up to +20.24 percentage point accuracy recovery under Gaussian sensor noise via DIP preprocessing.",
-            "Live Streamlit web player with Official Spotify Embeds, Mood Regulation & Offline MP3 backup.",
+            "4-stage model evolution lifting 4-quadrant accuracy from 63.62% → 86.68% (Microsoft FER+ ViT-Base, 93.9% Happy F1).",
+            "Smart Noise-Adaptive Filter (Ch. 5) recovers +17.2 pts under strong noise while keeping clean accuracy intact.",
+            "Live Streamlit web player with ViT+MobileNetV2 Ensemble, Official Spotify Embeds, Mood Regulation & Offline MP3 backup.",
         ],
         title_color=EMERALD,
     )
@@ -280,7 +280,7 @@ def build_deck() -> Path:
     stages = [
         ("Stage 1: Localization", "Member 1\n\nsrc/face_detector.py\n• Haar Cascade ROI\n• Primary User (max area)\n• Eye Affine Alignment\n• Bilinear Resampling"),
         ("Stage 2: DIP Pipeline", "Member 2\n\nsrc/preprocessing.py\n• Grayscale Luminance\n• Bilateral Denoising\n• Adaptive Gamma\n• Global HE vs. CLAHE"),
-        ("Stage 3: Classification", "Member 3\n\nmodel_tf.py / model_vit.py\n• Scratch CNN (63.6%)\n• MobileNetV2 (63.7%)\n• ViT-Base GPU (76.3%)\n• Dominant Emotion"),
+        ("Stage 3: Classification", "Member 3\n\nmodel_tf.py / model_vit.py\n• Scratch CNN (63.6%)\n• MobileNetV2 Smart (67.5%)\n• ViT FER-2013 (76.3%)\n• ViT FER+ (86.7%!)"),
         ("Stage 4: Music & UI", "Member 4\n\nmusic_player.py / app.py\n• Russell 4-Quadrants\n• Mood Match / Regulate\n• Official Spotify Embed\n• Offline MP3 + Streamlit"),
     ]
     x_pos = 0.55
@@ -456,7 +456,7 @@ def build_deck() -> Path:
             "  • Clean: 67.5% (no loss vs 67.6% raw!)",
             "  • Med Noise (σ=10): 47.4% → 64.3% (+16.9 pts!)",
             "  • Strong Noise (σ=18): 41.5% → 58.7% (+17.2 pts!)",
-            "ViT-Base (RTX 2060): Strong Noise jumps 59.8% → 65.0% (+5.2 pts; 100% noise detection!).",
+            "ViT-Base FER+ (RTX 2060): Clean 86.7%, Dark +2.4 pts, Strong Noise 73.8% → 78.7% (+5.0 pts; 100% noise detection!).",
         ],
         title_color=EMERALD,
         font_size=11.8,
@@ -487,78 +487,62 @@ def build_deck() -> Path:
     add_picture_fitted(s9, REPORTS_DIR / "fig0_valence_arousal_4q.png", 6.75, 1.5, 6.0, 5.15)
     add_notes(s9, "[Member 3 — ~1.0 min] Explain why mapping FER-2013 onto Russell's 4 Quadrants bridges computer vision with music psychology cleanly, and note how 'Neutral' represents the calm/low-arousal non-negative state (Relaxed).")
 
-    # SLIDE 10: 3 CLASSIFICATION ARCHITECTURES COMPARED
+    # SLIDE 10: 4 CLASSIFICATION ARCHITECTURES COMPARED
     s10 = prs.slides.add_slide(blank)
-    add_header(s10, "Stage 3: Three Progressive Deep Vision Architectures", "Member 3  |  ~1.5 min", 10, BLUE)
+    add_header(s10, "Stage 3: Progressive Architectures & Microsoft FER+ Soft Labels", "Member 3  |  ~1.5 min", 10, BLUE)
     add_table(
-        s10, 0.55, 1.4, 12.22, 3.25,
-        ["Architecture", "Framework & Hardware", "Input & Params", "Training Strategy", "Key Strength / Limitation"],
+        s10, 0.55, 1.38, 12.22, 3.4,
+        ["Stage & Architecture", "Dataset & Label Scheme", "Input & Hardware", "Key Performance"],
         [
-            [
-                "1. Custom Scratch CNN\n(Baseline)",
-                "TensorFlow / Keras\n(CPU, 25 epochs)",
-                "48×48×1\n156K params",
-                "3 Conv-BN-ReLU blocks, GAP, balanced class weights",
-                "Ultra-lightweight (<5 ms), strong Happy (82.5%), weak Sad Recall (37.0%)",
-            ],
-            [
-                "2. MobileNetV2\n(Transfer Learning)",
-                "TensorFlow / Keras\n(CPU, 4+12 epochs)",
-                "96×96×3\n~700K (α=0.5)",
-                "ImageNet weights: Stage 1 frozen head + Stage 2 fine-tune top 45 layers",
-                "Boosted Sad Recall +10.5 pts (47.5%) & Weighted F1 to 64.1%; fast CPU inference",
-            ],
-            [
-                "3. ViT-Base\n(Vision Transformer)",
-                "PyTorch CUDA 12.6\n(RTX 2060 GPU, 6 ep)",
-                "224×224×3\n86M params",
-                "ImageNet-21K ViT, FP16 mixed precision, AdamW + Cosine LR, Label Smoothing 0.08",
-                "Global self-attention links eyes + eyebrows + mouth simultaneously → 76.27% Acc!",
-            ],
+            ["1. Custom Scratch CNN", "FER-2013 (Hard labels)", "48×48×1 • TF CPU (25 ep)", "63.62% Acc • 60.9% Macro F1"],
+            ["2. MobileNetV2 + Smart Filter", "FER-2013 (3-seed Raw + NLM)", "96×96×3 • TF CPU (4+12 ep)", "67.50% Clean • +17.2 pts Noise Gain"],
+            ["3. ViT-Base + Ensemble", "FER-2013 (Label Smoothing 0.08)", "224×224×3 • RTX 2060 (6 ep)", "76.27% ViT • 76.65% Ensemble (0.7/0.3)"],
+            ["4. ViT-Base (Microsoft FER+)", "FER+ 10-Tagger Soft CEL (Eq. 8)", "224×224×3 • RTX 2060 (5 ep)", "86.68% Acc • 84.0% Macro F1 • 93.9% Happy!"],
         ],
     )
     add_card(
-        s10, 0.55, 4.92, 12.22, 1.9,
-        "Why Vision Transformer (ViT-Base) + Label Smoothing Made a Huge Leap",
+        s10, 0.55, 5.0, 12.22, 1.85,
+        "Why Microsoft FER+ Soft Cross-Entropy (Barsoum et al., 2016) Unlocked +10.4 Extra Points",
         [
-            "Self-Attention across 16×16 facial patches captures long-range co-occurrence (e.g., furrowed eyebrows + tense lips for Angry vs. drooping eyes + neutral mouth for Sad).",
-            "Label Smoothing (ε = 0.08) prevents over-confidence on FER-2013's ~20% noisy crowd labels, improving unseen test generalization dramatically.",
+            "Original FER-2013 labels have ~20% crowd noise (human agreement ~65±5%). Microsoft FER+ re-labeled all 35,887 images with 10 annotators.",
+            "Training ViT-Base directly against the normalized 10-tagger probability distribution L = −Σ p_k log q_k (outlier rejection <2 votes) lifted accuracy from 76.27% → 86.68%!",
         ],
         title_color=EMERALD,
-        font_size=13.0,
+        font_size=12.8,
     )
-    add_notes(s10, "[Member 3 — ~1.5 min] Walk through the scientific iteration: we didn't stop at our first 63.6% CNN! We tested ImageNet Transfer Learning (MobileNetV2) and then leveraged the local NVIDIA RTX 2060 GPU to fine-tune a Vision Transformer (ViT-Base) with zero test leakage.")
+    add_notes(s10, "[Member 3 — ~1.5 min] Present our complete 4-stage scientific progression! Emphasize that we literally implemented Equation (8) from Barsoum et al. (Microsoft Research FER+) on our RTX 2060 GPU to break past the noisy FER-2013 ceiling and reach 86.68% accuracy.")
 
-    # SLIDE 11: 3-MODEL PERFORMANCE EVOLUTION (FIG 3)
+    # SLIDE 11: 4-MODEL PERFORMANCE EVOLUTION (FIG 3)
     s11 = prs.slides.add_slide(blank)
-    add_header(s11, "Experimental Results: 3-Model Performance Evolution (N = 5,212)", "Member 3  |  ~1.5 min", 11, BLUE)
-    add_picture_fitted(s11, REPORTS_DIR / "fig3_model_comparison.png", 0.5, 1.32, 8.2, 5.45)
+    add_header(s11, "Experimental Results: 4-Stage Evolution (63.6% → 86.7%)", "Member 3  |  ~1.5 min", 11, BLUE)
+    add_picture_fitted(s11, REPORTS_DIR / "fig3_model_comparison.png", 0.45, 1.32, 8.3, 5.45)
     add_card(
-        s11, 8.85, 1.35, 3.95, 5.42,
-        "Headline Improvements",
+        s11, 8.9, 1.35, 3.9, 5.42,
+        "Final FER+ ViT-Base Scores",
         [
-            "Overall Accuracy: 63.62% → 76.27% (+12.65 pts).",
-            "Macro F1-Score: 60.91% → 74.46% (+13.55 pts).",
-            "Happy F1: Reached 90.00% (89.9% Prec / 90.1% Rec).",
-            "Angry F1: 56.62% → 70.61% (+13.99 pts).",
-            "Sad Recall: 36.97% → 66.48% (+29.51 pts!).",
-            "Human Ceiling Note: Barsoum et al. (FER+) showed raw FER-2013 human agreement is ~65±5% (7 classes); 76.3% on 4 classes is near human ceiling!",
+            "Overall Accuracy: 86.68% (+23.06 pts over initial CNN!).",
+            "Weighted F1: 86.69%  |  Macro F1: 83.99%.",
+            "Happy F1: 93.93% (93.3% Prec / 94.6% Rec).",
+            "Relaxed F1: 87.43% (86.8% Prec / 88.1% Rec).",
+            "Angry F1: 84.75% (91.8% Prec!).",
+            "Sad F1: 69.86% (71.1% Recall — up from 37.0%!).",
+            "ViT + MobileNetV2 Ensemble also available live in app.py.",
         ],
         title_color=EMERALD,
-        font_size=12.4,
+        font_size=12.3,
     )
-    add_notes(s11, "[Member 3 — ~1.5 min] Highlight the massive jump on EVERY metric—especially Sad Recall jumping nearly +30 percentage points and Happy reaching 90.0% F1. Pre-empt the professor's question 'Why not 95%?' by citing Barsoum et al. (Microsoft FER+) on raw FER-2013 label noise.")
+    add_notes(s11, "[Member 3 — ~1.5 min] Highlight the massive +23 percentage point total journey from 63.62% to 86.68% across 4 disciplined iterations—93.9% Happy F1 and 91.8% Angry Precision!")
 
-    # SLIDE 12: VIT-BASE DIAGNOSTICS (CONFUSION MATRIX & TRAINING CURVES)
+    # SLIDE 12: VIT-BASE FER+ DIAGNOSTICS
     s12 = prs.slides.add_slide(blank)
-    add_header(s12, "ViT-Base Error Analysis: Confusion Matrix & Convergence", "Member 3  |  ~1.0 min", 12, BLUE)
+    add_header(s12, "ViT-Base (FER+) Error Analysis: Confusion Matrix & Convergence", "Member 3  |  ~1.0 min", 12, BLUE)
     add_picture_fitted(s12, MODELS_DIR / "confusion_matrix_vit_4q.png", 0.45, 1.35, 5.45, 4.55)
     add_picture_fitted(s12, MODELS_DIR / "training_history_vit_4q.png", 6.05, 1.35, 6.8, 4.55)
     add_card(
         s12, 0.55, 6.0, 12.22, 0.96,
-        "Diagnostic Takeaways",
+        "Diagnostic Takeaways (N = 5,782 Held-Out FER+ Test Faces)",
         [
-            "Strong diagonal dominance across all 4 quadrants; remaining errors are mainly subtle Sad ↔ Relaxed and Angry ↔ Sad boundaries (where human raters also disagree). Validation accuracy rises smoothly across 6 epochs (68.96% → 76.27%).",
+            "Razor-sharp diagonal dominance across all 4 quadrants (Happy 94.6% recall, Relaxed 88.1%, Angry 78.7%, Sad 71.1%). Validation rises monotonically across all 5 epochs (82.01% → 84.85% → 85.09% → 86.20% → 86.68%) with zero overfitting.",
         ],
         title_color=NAVY,
         font_size=12.0,
@@ -683,9 +667,9 @@ def build_deck() -> Path:
         s16, 0.55, 1.32, 6.0, 2.55,
         "Key Project Achievements",
         [
-            "Built a complete, modular Emotion-Based Music Player uniting EEM463 DIP, Vision Transformers, and Spotify.",
-            "3-model progression boosted accuracy from 63.62% → 76.27% (90.0% Happy F1; +29.5% Sad Recall).",
-            "Ablation proved Bilateral + CLAHE delivers up to +20.24 pts gain under sensor noise.",
+            "Built a complete Emotion-Based Music Player uniting EEM463 Adaptive DIP, Vision Transformers, Ensemble & Spotify.",
+            "4-stage evolution lifted accuracy from 63.62% → 86.68% (Microsoft FER+ Soft CEL; 93.9% Happy F1).",
+            "Smart Noise-Adaptive Filter (Ch. 5) recovers +17.2 pts under heavy noise with zero clean-image accuracy loss.",
         ],
         title_color=EMERALD,
         font_size=12.8,
@@ -694,9 +678,9 @@ def build_deck() -> Path:
         s16, 6.85, 1.32, 5.9, 2.55,
         "Future Work",
         [
-            "Train on 10-annotator Microsoft FERPlus crowd distributions (targeting 85–90% accuracy).",
-            "Add temporal EMA smoothing & cooldown lock for continuous real-time video streams.",
+            "Add temporal EMA smoothing & cooldown lock for continuous real-time multi-frame video streams.",
             "Expand from 4 quadrants to 6–7 Russell Circumplex emotions (e.g., Surprise / Excited).",
+            "Combine multi-source high-resolution facial datasets for even stronger live webcam generalization.",
         ],
         title_color=TEAL,
         font_size=12.8,

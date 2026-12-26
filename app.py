@@ -189,7 +189,10 @@ def main() -> None:
     # Sidebar: Model Selection, Music Settings & DIP Parameters
     with st.sidebar:
         st.header("🧠 Emotion Classifier")
+        ENSEMBLE_BACKEND = "Ensemble (ViT-Base + MobileNetV2 Smart Filter)"
         available_backends = []
+        if vit_classifier is not None and SMART_MODEL_PATH.exists():
+            available_backends.append(ENSEMBLE_BACKEND)
         if vit_classifier is not None:
             available_backends.append("Vision Transformer (ViT — High Accuracy)")
         available_backends.append("TensorFlow MobileNetV2 (Transfer Learning)")
@@ -204,11 +207,20 @@ def main() -> None:
             st.caption(f"Details: `{vit_error}`")
 
         selected_backend = st.selectbox("Active Model", options=available_backends, index=0)
-        if selected_backend.startswith("Vision Transformer") and vit_classifier is not None:
+        ensemble_active = selected_backend == ENSEMBLE_BACKEND and vit_classifier is not None and SMART_MODEL_PATH.exists()
+        smart_clf = (
+            get_tf_classifier(str(SMART_MODEL_PATH), SMART_MODEL_PATH.stat().st_mtime)
+            if SMART_MODEL_PATH.exists()
+            else None
+        )
+        if ensemble_active:
+            classifier = vit_classifier
+            st.success("✅ Ensemble Active (0.70 × ViT-Base + 0.30 × MobileNetV2 Smart Filter)")
+        elif selected_backend.startswith("Vision Transformer") and vit_classifier is not None:
             classifier = vit_classifier
             st.success("✅ ViT Emotion Classifier Active")
-        elif selected_backend == SMART_BACKEND:
-            classifier = get_tf_classifier(str(SMART_MODEL_PATH), SMART_MODEL_PATH.stat().st_mtime)
+        elif selected_backend == SMART_BACKEND and smart_clf is not None:
+            classifier = smart_clf
             st.success("✅ MobileNetV2 + Smart Filter Active (`emotion_smart_filter_4q.keras`)")
         else:
             classifier = tf_classifier
@@ -395,7 +407,25 @@ def main() -> None:
         histogram_title = "CLAHE (Local Contrast)"
 
     # Stage 3: 4-Quadrant Emotion Classification (Dominant Emotion)
-    pred = classifier.predict(model_input)
+    if ensemble_active and smart_clf is not None:
+        from src.model_tf import EmotionPrediction
+
+        pred_vit = vit_classifier.predict(dip_out["clahe_final"])
+        smart_img, _ = apply_smart_denoise(dip_out["input_gray"])
+        pred_mb = smart_clf.predict(smart_img)
+        merged_probs = {
+            c: 0.70 * pred_vit.probabilities[c] + 0.30 * pred_mb.probabilities[c]
+            for c in EMOTION_CLASSES
+        }
+        dom_cls = max(merged_probs, key=merged_probs.get)
+        pred = EmotionPrediction(
+            dominant_emotion=dom_cls,
+            confidence=float(merged_probs[dom_cls]),
+            probabilities=merged_probs,
+            used_demo_fallback=False,
+        )
+    else:
+        pred = classifier.predict(model_input)
     valence, arousal = compute_valence_arousal(pred.probabilities)
     target_mood, strategy_note = resolve_target_mood(pred.dominant_emotion, strategy=strategy_key)
 

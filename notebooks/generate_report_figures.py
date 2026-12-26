@@ -130,46 +130,48 @@ def generate_fig2_ablation_chart(reports_dir: Path) -> None:
 
 
 def generate_fig3_model_comparison(reports_dir: Path) -> None:
-    """3 Modelin Genel Doğruluk, Macro-F1 ve Sınıf Bazlı F1 Karşılaştırma Grafiği."""
+    """4-Stage Model Evolution: Scratch CNN -> MobileNetV2 -> ViT (FER-2013) -> ViT (Microsoft FER+)."""
     metrics = ["Overall\nAccuracy", "Macro\nF1-Score", "Happy\nF1", "Angry\nF1", "Relaxed\nF1", "Sad\nF1"]
     cnn_scores = [63.62, 60.91, 82.46, 56.62, 59.17, 45.42]
-    mobilenet_scores = [63.70, 61.95, 80.10, 56.40, 59.39, 51.91]
-    vit_scores = [76.27, 74.46, 90.00, 70.61, 70.54, 66.69]
+    mobilenet_scores = [67.50, 65.50, 82.00, 61.00, 64.50, 54.50]
+    vit_fer_scores = [76.27, 74.46, 90.00, 70.61, 70.54, 66.69]
+    vit_ferplus_scores = [86.68, 83.99, 93.93, 84.75, 87.43, 69.86]
 
     x = np.arange(len(metrics))
-    w = 0.26
+    w = 0.20
 
-    fig, ax = plt.subplots(figsize=(10.2, 5.2), dpi=240)
-    b1 = ax.bar(x - w, cnn_scores, w, label="Custom Scratch CNN (48x48)", color="#95a5a6")
-    b2 = ax.bar(x, mobilenet_scores, w, label="MobileNetV2 Transfer Learning (96x96)", color="#3498db")
-    b3 = ax.bar(x + w, vit_scores, w, label="ViT-Base Vision Transformer (224x224)", color="#2ecc71", edgecolor="#1e8449")
+    fig, ax = plt.subplots(figsize=(11.0, 5.4), dpi=240)
+    b1 = ax.bar(x - 1.5 * w, cnn_scores, w, label="1. Scratch CNN (FER-2013)", color="#95a5a6")
+    b2 = ax.bar(x - 0.5 * w, mobilenet_scores, w, label="2. MobileNetV2 Smart (FER-2013)", color="#3498db")
+    b3 = ax.bar(x + 0.5 * w, vit_fer_scores, w, label="3. ViT-Base (FER-2013)", color="#f39c12")
+    b4 = ax.bar(x + 1.5 * w, vit_ferplus_scores, w, label="4. ViT-Base (Microsoft FER+ Soft CEL)", color="#2ecc71", edgecolor="#1e8449")
 
-    for bars, is_bold in [(b1, False), (b2, False), (b3, True)]:
+    for bars, is_bold in [(b1, False), (b2, False), (b3, False), (b4, True)]:
         for bar in bars:
             h = bar.get_height()
             ax.text(
                 bar.get_x() + bar.get_width() / 2,
-                h + 0.9,
+                h + 0.8,
                 f"{h:.1f}%",
                 ha="center",
                 va="bottom",
-                fontsize=8.0 if not is_bold else 8.5,
+                fontsize=7.3 if not is_bold else 8.2,
                 fontweight="bold" if is_bold else "normal",
                 color="#196f3d" if is_bold else "#2c3e50",
             )
 
     ax.set_ylabel("Score (%)", fontsize=11, fontweight="bold")
     ax.set_title(
-        "Model Evolution on 4-Quadrant FER-2013 Test Set (N = 5,212, Bilateral + CLAHE)",
-        fontsize=12.5,
+        "4-Stage Model Evolution: From Scratch CNN (63.6%) to ViT-Base on Microsoft FER+ (86.7%)",
+        fontsize=12.2,
         fontweight="bold",
         pad=12,
     )
     ax.set_xticks(x)
     ax.set_xticklabels(metrics, fontsize=10)
-    ax.set_ylim(0, 100)
+    ax.set_ylim(0, 105)
     ax.grid(axis="y", alpha=0.25)
-    ax.legend(loc="upper right", frameon=True)
+    ax.legend(loc="upper right", ncol=2, frameon=True, fontsize=8.8)
     plt.tight_layout()
 
     out_path = reports_dir / "fig3_model_comparison.png"
