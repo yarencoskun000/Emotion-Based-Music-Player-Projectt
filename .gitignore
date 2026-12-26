@@ -13,6 +13,7 @@ FERPlus/
 data/fer2013/
 models/emotion_mobilenetv2_4q.keras
 models/vit_emotion_4q/
+models/experiments/
 
 # OS / Editor files
 .DS_Store

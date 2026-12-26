@@ -1,0 +1,37 @@
+trained_on,seed,condition,test_input,accuracy_percent
+Raw,1,Clean,Raw,67.88
+Raw,1,Clean,Bilateral+CLAHE,60.53
+Raw,1,Clean,Bilateral+Gamma+CLAHE,60.44
+Raw,1,Dark Room (gamma=2.4),Raw,63.62
+Raw,1,Dark Room (gamma=2.4),Bilateral+CLAHE,55.56
+Raw,1,Dark Room (gamma=2.4),Bilateral+Gamma+CLAHE,56.98
+Raw,1,"Side Shadow i(x,y)",Raw,64.22
+Raw,1,"Side Shadow i(x,y)",Bilateral+CLAHE,54.57
+Raw,1,"Side Shadow i(x,y)",Bilateral+Gamma+CLAHE,55.37
+Raw,1,Gaussian Noise (sigma=18),Raw,38.85
+Raw,1,Gaussian Noise (sigma=18),Bilateral+CLAHE,53.18
+Raw,1,Gaussian Noise (sigma=18),Bilateral+Gamma+CLAHE,53.11
+Raw,2,Clean,Raw,67.31
+Raw,2,Clean,Bilateral+CLAHE,58.65
+Raw,2,Clean,Bilateral+Gamma+CLAHE,58.92
+Raw,2,Dark Room (gamma=2.4),Raw,62.91
+Raw,2,Dark Room (gamma=2.4),Bilateral+CLAHE,54.36
+Raw,2,Dark Room (gamma=2.4),Bilateral+Gamma+CLAHE,55.99
+Raw,2,"Side Shadow i(x,y)",Raw,64.18
+Raw,2,"Side Shadow i(x,y)",Bilateral+CLAHE,54.13
+Raw,2,"Side Shadow i(x,y)",Bilateral+Gamma+CLAHE,54.13
+Raw,2,Gaussian Noise (sigma=18),Raw,42.08
+Raw,2,Gaussian Noise (sigma=18),Bilateral+CLAHE,52.4
+Raw,2,Gaussian Noise (sigma=18),Bilateral+Gamma+CLAHE,52.11
+Raw,3,Clean,Raw,67.57
+Raw,3,Clean,Bilateral+CLAHE,59.73
+Raw,3,Clean,Bilateral+Gamma+CLAHE,60.26
+Raw,3,Dark Room (gamma=2.4),Raw,63.99
+Raw,3,Dark Room (gamma=2.4),Bilateral+CLAHE,55.39
+Raw,3,Dark Room (gamma=2.4),Bilateral+Gamma+CLAHE,56.7
+Raw,3,"Side Shadow i(x,y)",Raw,65.92
+Raw,3,"Side Shadow i(x,y)",Bilateral+CLAHE,54.45
+Raw,3,"Side Shadow i(x,y)",Bilateral+Gamma+CLAHE,55.54
+Raw,3,Gaussian Noise (sigma=18),Raw,43.44
+Raw,3,Gaussian Noise (sigma=18),Bilateral+CLAHE,53.15
+Raw,3,Gaussian Noise (sigma=18),Bilateral+Gamma+CLAHE,52.63

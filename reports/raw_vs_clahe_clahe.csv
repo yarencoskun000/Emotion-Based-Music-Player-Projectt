@@ -1,0 +1,37 @@
+trained_on,seed,condition,test_input,accuracy_percent
+Bilateral+CLAHE,1,Clean,Raw,58.35
+Bilateral+CLAHE,1,Clean,Bilateral+CLAHE,64.33
+Bilateral+CLAHE,1,Clean,Bilateral+Gamma+CLAHE,63.66
+Bilateral+CLAHE,1,Dark Room (gamma=2.4),Raw,55.66
+Bilateral+CLAHE,1,Dark Room (gamma=2.4),Bilateral+CLAHE,61.63
+Bilateral+CLAHE,1,Dark Room (gamma=2.4),Bilateral+Gamma+CLAHE,62.68
+Bilateral+CLAHE,1,"Side Shadow i(x,y)",Raw,55.31
+Bilateral+CLAHE,1,"Side Shadow i(x,y)",Bilateral+CLAHE,60.78
+Bilateral+CLAHE,1,"Side Shadow i(x,y)",Bilateral+Gamma+CLAHE,60.32
+Bilateral+CLAHE,1,Gaussian Noise (sigma=18),Raw,35.88
+Bilateral+CLAHE,1,Gaussian Noise (sigma=18),Bilateral+CLAHE,52.94
+Bilateral+CLAHE,1,Gaussian Noise (sigma=18),Bilateral+Gamma+CLAHE,52.88
+Bilateral+CLAHE,2,Clean,Raw,60.73
+Bilateral+CLAHE,2,Clean,Bilateral+CLAHE,63.87
+Bilateral+CLAHE,2,Clean,Bilateral+Gamma+CLAHE,63.87
+Bilateral+CLAHE,2,Dark Room (gamma=2.4),Raw,58.92
+Bilateral+CLAHE,2,Dark Room (gamma=2.4),Bilateral+CLAHE,59.8
+Bilateral+CLAHE,2,Dark Room (gamma=2.4),Bilateral+Gamma+CLAHE,61.49
+Bilateral+CLAHE,2,"Side Shadow i(x,y)",Raw,57.1
+Bilateral+CLAHE,2,"Side Shadow i(x,y)",Bilateral+CLAHE,59.19
+Bilateral+CLAHE,2,"Side Shadow i(x,y)",Bilateral+Gamma+CLAHE,60.21
+Bilateral+CLAHE,2,Gaussian Noise (sigma=18),Raw,37.76
+Bilateral+CLAHE,2,Gaussian Noise (sigma=18),Bilateral+CLAHE,56.01
+Bilateral+CLAHE,2,Gaussian Noise (sigma=18),Bilateral+Gamma+CLAHE,55.85
+Bilateral+CLAHE,3,Clean,Raw,61.76
+Bilateral+CLAHE,3,Clean,Bilateral+CLAHE,64.54
+Bilateral+CLAHE,3,Clean,Bilateral+Gamma+CLAHE,64.2
+Bilateral+CLAHE,3,Dark Room (gamma=2.4),Raw,59.88
+Bilateral+CLAHE,3,Dark Room (gamma=2.4),Bilateral+CLAHE,62.41
+Bilateral+CLAHE,3,Dark Room (gamma=2.4),Bilateral+Gamma+CLAHE,63.03
+Bilateral+CLAHE,3,"Side Shadow i(x,y)",Raw,60.32
+Bilateral+CLAHE,3,"Side Shadow i(x,y)",Bilateral+CLAHE,61.49
+Bilateral+CLAHE,3,"Side Shadow i(x,y)",Bilateral+Gamma+CLAHE,60.8
+Bilateral+CLAHE,3,Gaussian Noise (sigma=18),Raw,41.46
+Bilateral+CLAHE,3,Gaussian Noise (sigma=18),Bilateral+CLAHE,56.49
+Bilateral+CLAHE,3,Gaussian Noise (sigma=18),Bilateral+Gamma+CLAHE,56.85
