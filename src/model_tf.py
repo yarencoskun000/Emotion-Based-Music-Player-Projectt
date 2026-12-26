@@ -91,6 +91,33 @@ def build_emotion_cnn_4q(
     return model
 
 
+def remove_random_augmentation(model):
+    """
+    Returns an inference model that skips the RandomFlip/Rotation/Zoom/Contrast layers.
+    The saved MobileNetV2 file has training=True stored on these layers, so without this the
+    same photo is randomly distorted, and scored differently, on every prediction.
+    Weights are shared with the original. Expects a plain layer-by-layer chain, like our models.
+    """
+    import tensorflow as tf
+    from tensorflow.keras import layers
+
+    random_layers = (
+        layers.RandomFlip,
+        layers.RandomRotation,
+        layers.RandomZoom,
+        layers.RandomContrast,
+    )
+    if not any(isinstance(layer, random_layers) for layer in model.layers):
+        return model
+
+    inputs = layers.Input(shape=model.input_shape[1:])
+    x = inputs
+    for layer in model.layers:
+        if not isinstance(layer, (layers.InputLayer, *random_layers)):
+            x = layer(x)
+    return tf.keras.Model(inputs, x, name=f"{model.name}_inference")
+
+
 class EmotionClassifierTF:
     """
     Eğitilmiş Keras (.keras / .h5) modelini yükleyip tahmin üretir.
@@ -104,7 +131,9 @@ class EmotionClassifierTF:
         if model_path is not None and Path(model_path).exists():
             import tensorflow as tf
 
-            self.model = tf.keras.models.load_model(str(model_path))
+            self.model = remove_random_augmentation(
+                tf.keras.models.load_model(str(model_path))
+            )
 
     @property
     def is_loaded(self) -> bool:

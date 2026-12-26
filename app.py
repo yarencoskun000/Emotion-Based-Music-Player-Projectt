@@ -66,14 +66,15 @@ def get_tf_classifier(model_file_str: str, mtime: float) -> EmotionClassifierTF:
 
 @st.cache_resource
 def get_vit_classifier(vit_dir_str: str, exists_flag: bool):
+    """Returns (classifier, error_message). Both are None when no ViT folder exists."""
     if not exists_flag:
-        return None
+        return None, None
     try:
         from src.model_vit import EmotionClassifierViT
 
-        return EmotionClassifierViT(Path(vit_dir_str))
-    except Exception:
-        return None
+        return EmotionClassifierViT(Path(vit_dir_str)), None
+    except Exception as exc:
+        return None, f"{type(exc).__name__}: {exc}"
 
 
 @st.cache_data
@@ -179,7 +180,7 @@ def main() -> None:
 
     model_mtime = MODEL_PATH.stat().st_mtime if MODEL_PATH.exists() else 0.0
     tf_classifier = get_tf_classifier(str(MODEL_PATH), model_mtime)
-    vit_classifier = get_vit_classifier(str(VIT_MODEL_DIR), VIT_MODEL_DIR.exists())
+    vit_classifier, vit_error = get_vit_classifier(str(VIT_MODEL_DIR), VIT_MODEL_DIR.exists())
 
     # Sidebar: Model Selection, Music Settings & DIP Parameters
     with st.sidebar:
@@ -188,6 +189,13 @@ def main() -> None:
         if vit_classifier is not None:
             available_backends.append("Vision Transformer (ViT — High Accuracy)")
         available_backends.append("TensorFlow MobileNetV2 (Transfer Learning)")
+
+        if vit_error is not None:
+            st.warning(
+                "⚠️ The ViT model folder exists but could not be loaded, so MobileNetV2 is used. "
+                "Install its packages with `pip install -r requirements-vit.txt`."
+            )
+            st.caption(f"Details: `{vit_error}`")
 
         selected_backend = st.selectbox("Active Model", options=available_backends, index=0)
         if selected_backend.startswith("Vision Transformer") and vit_classifier is not None:
@@ -230,7 +238,12 @@ def main() -> None:
                 "none": "None (Raw)",
             }[x],
         )
-        use_gamma = st.checkbox("Adaptive Gamma Correction", value=True)
+        # Off by default: the classifiers were trained on Bilateral + CLAHE without gamma.
+        use_gamma = st.checkbox(
+            "Adaptive Gamma Correction",
+            value=False,
+            help="The models were trained without gamma. Turn it on to explore its visual effect.",
+        )
         clip_limit = st.slider("CLAHE Contrast Limit (clipLimit)", 1.0, 4.0, 2.0, 0.5)
 
         st.divider()
@@ -322,6 +335,21 @@ def main() -> None:
     # Stage 1: Face Localization & Alignment
     localizer = get_face_localizer()
     det = localizer.detect_and_extract(image_bgr, align_eyes=align_eyes)
+
+    # Without a detected face the "face" would be the whole picture, so do not guess an emotion.
+    # Dataset photos are exempt because they are already tightly cropped 48x48 faces.
+    if det.used_fallback_full_image and input_mode != "🎲 Random Dataset Photo":
+        st.error(
+            "🚫 No face was detected, so no emotion was predicted. "
+            "Please use a well-lit, front-facing photo."
+        )
+        st.image(image_rgb, caption="No face detected", width=320)
+        is_cropped_face = input_mode == "🖼️ Upload Photo" and st.checkbox(
+            "This photo is already a tightly cropped face — analyze it anyway"
+        )
+        if not is_cropped_face:
+            return
+
     annotated_bgr = draw_face_annotations(image_bgr, det)
     annotated_rgb = cv2.cvtColor(annotated_bgr, cv2.COLOR_BGR2RGB)
 
@@ -347,7 +375,7 @@ def main() -> None:
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         caption_face = (
-            "Full Cropped Input (48x48 Dataset Face)"
+            "Full Image Used as Face (pre-cropped)"
             if det.used_fallback_full_image
             else f"Detected Face ({len(det.all_boxes)} face(s), tilt: {det.alignment_angle_deg:+.1f}°)"
         )
@@ -370,7 +398,11 @@ def main() -> None:
         gamma_used = float(dip_out["gamma_value"][0])
         st.image(
             dip_out["clahe_final"],
-            caption=f"3. Denoise + Gamma({gamma_used:.2f}) + CLAHE",
+            caption=(
+                f"3. Denoise + Gamma({gamma_used:.2f}) + CLAHE"
+                if use_gamma
+                else "3. Denoise + CLAHE (Model Input)"
+            ),
             clamp=True,
             use_container_width=True,
         )

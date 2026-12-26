@@ -28,6 +28,12 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+**Optional — ViT-Base model:** its weights (`models/vit_emotion_4q/`) are not in the repo. Without that folder the app uses MobileNetV2 (63.70%). To use or train ViT-Base, also install its packages:
+
+```bash
+pip install -r requirements-vit.txt
+```
+
 *(The repo includes `models/emotion_cnn_4q.keras` and offline royalty-free MP3s in `data/music/`, plus the built-in Spotify Embedded Player. To train the local ViT-Base checkpoint on GPU, run `python notebooks/train_vit_4q_gpu.py`.)*
 
 ---

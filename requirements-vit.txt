@@ -1,0 +1,6 @@
+# Extra packages for the ViT-Base model (src/model_vit.py, notebooks/train_vit_4q_gpu.py).
+# For GPU training, install the CUDA build of torch first: https://pytorch.org/get-started/locally/
+-r requirements.txt
+torch>=2.3.0
+torchvision>=0.18.0
+transformers>=4.40.0
